@@ -1,0 +1,10 @@
+openai>=2.0
+streamlit
+requests
+python-dotenv
+pydantic>=2
+pandas
+rank_bm25
+scikit-learn
+matplotlib
+pytest
