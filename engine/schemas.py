@@ -9,8 +9,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-# "check" is used only by the Milestone 0 capability check (engine/check_models.py).
-System = Literal["baseline", "prompted", "engine", "check"]
+# "check": Milestone 0 capability check. "judge": stance ratings in the framing eval (one trace per
+# rated answer, so judge spend is logged and capped like everything else).
+System = Literal["baseline", "prompted", "engine", "check", "judge"]
 
 
 class TraceStep(BaseModel):

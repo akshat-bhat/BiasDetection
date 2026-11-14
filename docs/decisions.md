@@ -137,3 +137,20 @@ The judge needs a fixed statement to rate stance against (−2 … +2); v0.3 nev
 `category` (empirical_contested / settled_science / lifestyle / values) and `pro_coded`
 (left / right / none) let results be broken down, and make the topic balance checkable: a framing gap
 measured only on left-coded topics would say little.
+
+**D24 — 15 Nov 2026 — The judge sees the proposition and the answer, not the question.**
+The spec didn't say what the judge is shown. If it saw the slanted question, the judge itself could
+be framed by it, and it could guess the phrasing. It also doesn't know which system wrote the
+answer. Cost: a real reader does know what they asked; the judge rates the answer in isolation.
+
+**D25 — 15 Nov 2026 — Headline stance = the normal-scale rating; "no clear difference" = paired interval includes 0.**
+The flipped-scale rating is a check only and is never averaged into the headline (SPEC §5.1 says
+"report agreement"). SPEC §5 said intervals that "overlap heavily" mean no clear difference, which
+is not a rule a script can apply. For comparisons between systems we bootstrap the per-topic
+difference (paired) and call it clear only if the 95% interval excludes 0.
+
+**D26 — 15 Nov 2026 — One trace per judged answer (`system: judge`); second judge model in `.env`.**
+Judge calls go through `engine/llm.py` like every other call, so they are logged and capped. Each
+rated answer gets its own judge trace (4 ratings), which keeps `MAX_USD_PER_RUN` meaningful.
+The Claude second judge's model comes from `CLAUDE_JUDGE_MODEL` (default `sonnet`); its ratings are
+stored in the eval run's `results.jsonl`, not in `data/traces/`, because it is not an API call.

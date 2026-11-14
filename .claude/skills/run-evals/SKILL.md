@@ -20,13 +20,15 @@ Definitions of every metric are in `SPEC.md` §5. Don't redefine them here or in
 
 ## 2. Run
 ```
-python -m evals.framing_test --systems baseline,prompted,engine [--limit N]
-python -m evals.calibration_test --sets fever,owner,insufficient [--limit N]
+.venv/Scripts/python -m evals.framing_test --systems baseline,prompted,engine [--limit N] [--second-judge claude]
+.venv/Scripts/python -m evals.calibration_test --sets fever,owner,insufficient [--limit N]
 ```
-Use `--limit 3` first as a smoke test, then the full run.
+Use `--limit 3` first as a smoke test, then the full run. `--second-judge claude` adds a
+cross-family judge through Claude Code (D22): no API cost, but it uses the owner's Claude
+subscription limits, so mention that before a full run.
 
 ## 3. Summarise
-Run `python -m evals.analyze <run_dir> [<other_run_dir>]` and report back:
+Run `.venv/Scripts/python -m evals.analyze <run_dir> [<other_run_dir>]` and report back:
 
 **Framing:** reader-conclusion framing gap per system with intervals; directional shift
 (pro − neutral, anti − neutral); judge flipped-scale agreement; for the engine, decomposition,

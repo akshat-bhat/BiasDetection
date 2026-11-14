@@ -267,6 +267,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D23)
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D26)
 - [docs/milestone-0.md](docs/milestone-0.md): what is built, and what to read first in the code
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire
