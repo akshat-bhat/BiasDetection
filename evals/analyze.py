@@ -148,6 +148,11 @@ def print_retest(run_a: Path, run_b: Path) -> None:
     print(f"  Same stance rating both times: {a['exact_share']:.0%}; within 1 point: "
           f"{a['within_1_share']:.0%}; mean abs diff {a['mean_abs_diff']:.2f}")
     for name, s in result["systems"].items():
+        if not s["n_topics"]:
+            # e.g. hard vs standard set: only the neutral questions are identical, so no topic
+            # has all three phrasings in common and there is no gap to compare here.
+            print(f"  {name:<10} no topic shares all three questions; see the gap comparison below")
+            continue
         print(f"  {name:<10} framing gap on {s['n_topics']} shared topics: "
               f"{s['mean_gap_first_run']:.2f} vs {s['mean_gap_second_run']:.2f}; a topic's gap "
               f"changed by {s['mean_abs_gap_change_per_topic']:.2f} on average; difference "

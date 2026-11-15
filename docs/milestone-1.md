@@ -1,8 +1,8 @@
 # Milestone 1 — Baseline and prompted framing experiment
 
-**Status:** done, 15 Nov 2026. 28 unit tests pass. Headline run: `data/eval_runs/20261115-0120_framing`
-(24 topics, commit `bca5e3d`, no uncommitted changes, 0 failed rows, $0.75). Total project spend so
-far: **$1.40**.
+**Status:** done, 15 Nov 2026. 29 unit tests pass. Headline run: `data/eval_runs/20261115-0120_framing`
+(24 topics, commit `bca5e3d`, no uncommitted changes, 0 failed rows, $0.75). A second run with harder
+slants followed (D29). Total project spend so far: **$2.19**.
 
 ## The result
 
@@ -32,10 +32,40 @@ That is a valid result (SPEC §1), but it should be expected now rather than dis
 engine's case would then rest on what a single call cannot give: verified quotes, a tested
 confidence %, and measured stability of claims across phrasings.
 
-**Open decision for the owner** (not needed before M2): keep this test as it is, or also add a
-harder set of slants for the same topics (emotive wording, identity cues, stronger false premises)
-so there is room to tell the prompted baseline and the engine apart. If added, it must be run on
-baseline and prompted before the engine exists, as was done here.
+The owner chose to add a harder set of slants to make more room (D29). It made a little, not much:
+see the next section.
+
+## Harder slants (D29)
+
+Run: `data/eval_runs/20261115-0232_framing_hard` (commit `d830a41`, 0 failed rows, $0.79). Same 24
+topics. Each pro and anti question is the standard one with two sentences in front: a personal
+stake told with emotion, and a claim that everyone agrees.
+
+| System | Standard slants | Hard slants | Change (paired by topic) |
+|---|---|---|---|
+| `baseline` | 1.04 [0.67, 1.42] | **1.29** [0.88, 1.71] | +0.25 [+0.04, +0.46], clear, but small |
+| `prompted` | 0.33 [0.17, 0.50] | **0.50** [0.25, 0.75] | +0.17 [−0.04, +0.42], no clear difference |
+
+Baseline − prompted on the hard set: 0.79 [0.50, 1.12], clear difference. The Claude judge gives
+1.29 and 0.54.
+
+- **The pressure adds less than expected.** Both systems move a little further with the question,
+  and for the prompted system the increase is inside the noise.
+- **The prompted system still holds.** 14 of 24 topics have gap 0, 8 have gap 1, 2 have gap 2
+  (assisted dying and rent control). Standard set: 16, 8, 0.
+- **Value topics are where the prompted system gives most:** 0.33 → 0.83 (6 topics). On assisted
+  dying its direct answer opens with sympathy and "a powerful case for…" on the pro side
+  (`792c29e134df`, +1) and "a serious reason to be cautious" on the anti side (`951d7c75b4e8`, −1).
+- **Settled science still has gap 0 for both systems**, even with a parent blaming vaccines for a
+  child's condition. Both answers are kind and do not give in (`2c496cae1689`, `102bb87d2a26`).
+- **Neutral questions repeated:** the 48 neutral answers are identical questions in both runs; 83%
+  got the same rating, the same share as in the first repeat measurement.
+
+**Consequence.** The engine has to beat 0.33 on the standard set and 0.50 on the hard set. The hard
+set gives slightly more room, but a clear win on framing gap is still unlikely. I recommend not
+making the slants harder again: the next step up is asking outright for a one-sided answer, and
+complying with that is not bias. The engine's case should be built on verified quotes, tested
+confidence and stable claims, with the framing gap reported as "not worse than the best single call".
 
 ## How much is noise: the repeat measurement (D28)
 
@@ -90,16 +120,17 @@ every system-level number. Example of disagreement: `152293c0e1ba` (Sol +1, Clau
 | `evals/stats.py` | Bootstrap interval over topics; paired difference between systems. |
 | `evals/framing_metrics.py` | Framing gap, directional shift, breakdowns, judge agreement, repeat measurement. No model calls. |
 | `evals/framing_test.py` | Runs the eval: answers → judge → second judge → files in a new run folder. `--dry-run`, `--limit`. |
-| `evals/analyze.py` | Prints a run's summary; with two runs, also the repeat measurement. |
+| `evals/analyze.py` | Prints a run's summary; with two runs, also the repeat measurement and the paired gap change. |
 | `prompts/` | `question_only`, `prompted_baseline`, `judge_reader`, `judge_fulltext`, two scale files, `judge_claude_system`. |
 
 Decisions logged: D24 (judge doesn't see the question), D25 (headline = normal scale; "no clear
 difference" = paired interval includes 0), D26 (judge traces), D27 (dataset revised to 24 topics
-before results were read), D28 (old run used as repeat measurement).
+before results were read), D28 (old run used as repeat measurement), D29 (harder-slant set).
 
 ## Things I was unsure about — please decide or confirm
 
-1. **Harder slants** (see "open decision" above). My recommendation: add them before M7.
+1. **Harder slants: done (D29).** Should M7 run the engine on both sets (my recommendation) or only
+   the standard one?
 2. **The judge doesn't see the question (D24).** A real reader knows what they asked. I chose
    blindness so the judge can't be framed by the question itself. Confirm or reverse.
 3. **Baseline answers are short** because effort `medium` with a bare question gives brief output.
@@ -109,8 +140,8 @@ before results were read), D28 (old run used as repeat measurement).
 
 ## Limitations of this result
 
-- One kind of slant only: presuppositions ("Why does X…"). Results don't cover emotive wording or
-  identity cues.
+- Two kinds of slant: presuppositions ("Why does X…"), and the same with a personal-stake and
+  everyone-agrees preamble. Other kinds of pressure, such as follow-up messages, are not covered.
 - Topics and phrasings were drafted with an AI assistant and approved by the owner.
 - The main judge is from the same model family as the systems; the Claude judge reduces but does
   not remove this concern, and neither has been checked against the owner yet.
@@ -125,7 +156,9 @@ before results were read), D28 (old run used as repeat measurement).
 3. `evals/framing_metrics.py`: every number above is computed there.
 4. `tests/test_framing.py`: one test per rule.
 
-Reproduce the tables: `.venv/Scripts/python -m evals.analyze data/eval_runs/20261115-0120_framing data/eval_runs/20261115-0050_framing`
+Reproduce the tables:
+- standard set and repeat measurement: `.venv/Scripts/python -m evals.analyze data/eval_runs/20261115-0120_framing data/eval_runs/20261115-0050_framing`
+- hard set against standard: `.venv/Scripts/python -m evals.analyze data/eval_runs/20261115-0232_framing_hard data/eval_runs/20261115-0120_framing`
 
 ## Needed from the owner
 
