@@ -20,7 +20,7 @@ Definitions of every metric are in `SPEC.md` §5. Don't redefine them here or in
 
 ## 2. Run
 ```
-.venv/Scripts/python -m evals.framing_test --systems baseline,prompted,engine [--limit N] [--second-judge claude]
+.venv/Scripts/python -m evals.framing_test [--dataset framing|framing_hard] --systems baseline,prompted,engine [--limit N] [--second-judge claude]
 .venv/Scripts/python -m evals.calibration_test --sets fever,owner,insufficient [--limit N]
 ```
 Use `--limit 3` first as a smoke test, then the full run. `--second-judge claude` adds a

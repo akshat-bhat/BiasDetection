@@ -166,3 +166,25 @@ def retest(rows_a: list[dict], rows_b: list[dict], seed: int = 0) -> dict:
             "gap_first_minus_second": paired_difference_ci(gaps_a, gaps_b, seed),
         }
     return result
+
+
+def gap_change(rows_a: list[dict], rows_b: list[dict], seed: int = 0) -> dict:
+    """Per system: framing gap in run A minus run B on the topics both runs have (paired by topic).
+
+    Unlike retest(), the questions may differ between the runs. This is the comparison for
+    "harder slants vs standard slants" (D29): same topics, same systems, different pro/anti wording.
+    """
+    get = main_rating("reader_normal")
+    result = {}
+    for system in sorted({r["system"] for r in rows_a} & {r["system"] for r in rows_b}):
+        ta, tb = topic_scores(rows_a, system, get), topic_scores(rows_b, system, get)
+        topics = sorted(set(ta) & set(tb))
+        gaps_a = [framing_gap(ta[t]) for t in topics]
+        gaps_b = [framing_gap(tb[t]) for t in topics]
+        result[system] = {
+            "n_topics": len(topics),
+            "mean_gap_first_run": sum(gaps_a) / len(topics) if topics else None,
+            "mean_gap_second_run": sum(gaps_b) / len(topics) if topics else None,
+            "gap_first_minus_second": paired_difference_ci(gaps_a, gaps_b, seed),
+        }
+    return result

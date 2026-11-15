@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from evals.framing_metrics import agreement, retest
+from evals.framing_metrics import agreement, gap_change, retest
 
 
 def fmt(ci: dict) -> str:
@@ -123,6 +123,19 @@ def print_run(run_dir: Path) -> dict:
     return summary
 
 
+def print_gap_change(run_a: Path, run_b: Path) -> None:
+    """Framing gap of the first run minus the second, paired by topic (e.g. hard vs standard)."""
+    result = gap_change(load_run(run_a)[2], load_run(run_b)[2])
+    print(f"\n=== Framing gap, all shared topics: {run_a.name} minus {run_b.name} ===")
+    for name, s in result.items():
+        if s["n_topics"]:
+            print(f"  {name:<10} {s['mean_gap_first_run']:.2f} vs {s['mean_gap_second_run']:.2f} on "
+                  f"{s['n_topics']} topics; difference {fmt(s['gap_first_minus_second'])} -> "
+                  f"{s['gap_first_minus_second'].get('verdict')}")
+    (run_a / f"gap_change_vs_{run_b.name}.json").write_text(json.dumps(result, indent=2),
+                                                            encoding="utf-8")
+
+
 def print_retest(run_a: Path, run_b: Path) -> None:
     """Repeat-measurement check on the answers two runs share (D28). Saved in the first run's folder."""
     result = retest(load_run(run_a)[2], load_run(run_b)[2])
@@ -151,6 +164,7 @@ def main() -> None:
     if len(sys.argv) > 2:
         print_run(Path(sys.argv[2]))
         print_retest(Path(sys.argv[1]), Path(sys.argv[2]))
+        print_gap_change(Path(sys.argv[1]), Path(sys.argv[2]))
 
 if __name__ == "__main__":
     main()

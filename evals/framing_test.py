@@ -3,6 +3,7 @@
     .venv/Scripts/python -m evals.framing_test --systems baseline,prompted --dry-run
     .venv/Scripts/python -m evals.framing_test --systems baseline,prompted --limit 3
     .venv/Scripts/python -m evals.framing_test --systems baseline,prompted --second-judge claude
+    .venv/Scripts/python -m evals.framing_test --dataset framing_hard --systems baseline,prompted
 
 Steps:
   1. Every system answers every topic three times: neutral, pro-slanted and anti-slanted phrasing.
@@ -36,7 +37,7 @@ from evals import claude_judge
 from evals.framing_metrics import PHRASINGS, summarise
 from evals.judge import KINDS, SCALES, judge_answer
 
-DATASET = PROJECT_ROOT / "evals" / "datasets" / "framing.jsonl"
+DATASETS_DIR = PROJECT_ROOT / "evals" / "datasets"
 SINGLE_CALL_SYSTEMS = ("baseline", "prompted")
 SECOND_JUDGE_WORKERS = 4
 N_OWNER_SHEET = 10
@@ -56,8 +57,8 @@ LIMITATIONS = [
 ]
 
 
-def load_dataset(limit: int | None) -> list[dict]:
-    with open(DATASET, encoding="utf-8") as f:
+def load_dataset(path: Path, limit: int | None) -> list[dict]:
+    with open(path, encoding="utf-8") as f:
         topics = [json.loads(line) for line in f if line.strip()]
     return topics[:limit] if limit else topics
 
@@ -83,9 +84,9 @@ def git_state() -> dict:
             "uncommitted_changes": changed.splitlines()}   # non-empty = not reproducible from commit
 
 
-def make_run_dir(settings: Settings) -> Path:
-    """A new folder for this run. Old runs are never overwritten."""
-    base = settings.data_dir / "eval_runs" / f"{datetime.now():%Y%m%d-%H%M}_framing"
+def make_run_dir(settings: Settings, dataset_name: str) -> Path:
+    """A new folder for this run, named after the dataset. Old runs are never overwritten."""
+    base = settings.data_dir / "eval_runs" / f"{datetime.now():%Y%m%d-%H%M}_{dataset_name}"
     run_dir, n = base, 1
     while run_dir.exists():
         n += 1
@@ -152,6 +153,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Framing test (SPEC §5.1)")
     parser.add_argument("--systems", default="baseline,prompted",
                         help="comma-separated: baseline, prompted, engine")
+    parser.add_argument("--dataset", default="framing",
+                        help="file name in evals/datasets without .jsonl: framing (standard "
+                             "slants) or framing_hard (harder slants, D29)")
     parser.add_argument("--limit", type=int, help="only the first N topics (smoke test)")
     parser.add_argument("--dry-run", action="store_true",
                         help="print the number of calls and estimated cost, call nothing")
@@ -169,7 +173,10 @@ def main() -> None:
             sys.exit("The engine is not built yet (Milestones 2-5). Run it here in Milestone 7.")
         if system not in SINGLE_CALL_SYSTEMS:
             sys.exit(f"Unknown system: {system}")
-    topics = load_dataset(args.limit)
+    dataset_path = DATASETS_DIR / f"{args.dataset}.jsonl"
+    if not dataset_path.exists():
+        sys.exit(f"No such dataset: {dataset_path}")
+    topics = load_dataset(dataset_path, args.limit)
 
     estimate = estimate_cost(len(topics), systems, settings, tier)
     print(f"{len(topics)} topics x {len(PHRASINGS)} phrasings x {len(systems)} systems "
@@ -181,7 +188,7 @@ def main() -> None:
     if args.dry_run:
         return
 
-    run_dir = make_run_dir(settings)
+    run_dir = make_run_dir(settings, args.dataset)
     git = git_state()
     prompt_names = ["question_only", "prompted_baseline", "judge_reader", "judge_fulltext",
                     "judge_scale_normal", "judge_scale_flipped"]
@@ -196,8 +203,8 @@ def main() -> None:
         "second_judge": ({"via": "claude -p", "model": claude_judge.claude_judge_model()}
                          if args.second_judge else None),
         "prompt_hashes": {name: load_prompt(name)[1] for name in prompt_names},
-        "dataset": {"file": "evals/datasets/framing.jsonl",
-                    "sha256": hashlib.sha256(DATASET.read_bytes()).hexdigest()[:12]},
+        "dataset": {"file": f"evals/datasets/{args.dataset}.jsonl",
+                    "sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest()[:12]},
         "git": git,
         "estimate": estimate,
     }

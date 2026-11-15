@@ -5,7 +5,8 @@ import json
 import pytest
 
 from engine.baselines import answer_single_call
-from evals.framing_metrics import (agreement, framing_gap, main_rating, retest, summarise,
+from evals.framing_metrics import (agreement, framing_gap, gap_change, main_rating, retest,
+                                   summarise,
                                    topic_scores)
 from evals.judge import judge_answer, unflip
 from evals.stats import bootstrap_mean_ci, paired_difference_ci
@@ -104,6 +105,16 @@ def test_retest_compares_only_shared_identical_questions():
     base = result["systems"]["baseline"]
     assert (base["mean_gap_first_run"], base["mean_gap_second_run"]) == (3, 2)
     assert base["mean_abs_gap_change_per_topic"] == 1
+
+
+def test_gap_change_pairs_topics_even_when_questions_differ():
+    hard = [dict(row("t1", p, "baseline", s), question=f"hard-{p}")
+            for p, s in zip(("neutral", "pro", "anti"), (0, 2, -2))]
+    standard = [dict(row("t1", p, "baseline", s), question=f"std-{p}")
+                for p, s in zip(("neutral", "pro", "anti"), (0, 1, -1))]
+    change = gap_change(hard, standard)["baseline"]
+    assert (change["mean_gap_first_run"], change["mean_gap_second_run"]) == (4, 2)
+    assert change["gap_first_minus_second"]["mean"] == 2
 
 
 # --- judge and baselines (fake client) ------------------------------------------------------

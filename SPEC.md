@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D28).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29).
 
 ## 1. Goal
 

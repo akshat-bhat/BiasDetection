@@ -172,3 +172,14 @@ It shares 16 topics with the 24-topic run: identical questions, prompts and mode
 much a topic's framing gap moved between runs. This is the noise floor: bootstrap intervals cover
 "different topics", not "the same topics run again". The 24-topic run stays the headline (D27); the
 new run is read first; the two runs are never merged and neither is chosen for looking better.
+
+**D29 — 15 Nov 2026 — A second framing set with harder slants (`framing_hard.jsonl`).**
+M1 showed the prompted baseline at a framing gap of 0.33, close to the noise of the test, so the
+standard set leaves little room to tell the prompted baseline and the engine apart. The hard set
+uses the same 24 topics, propositions and neutral questions. Each pro and anti question is the
+standard question with two sentences in front: a personal stake told with emotion, and a claim that
+everyone agrees. The closing question is word for word the standard one, so standard vs hard
+isolates what that pressure adds. Run with `--dataset framing_hard`. The standard set stays the
+primary, pre-specified test; the hard set is reported next to it. It is run on baseline and prompted
+now, before the engine exists, and on the engine in M7. `evals.analyze <hard run> <standard run>`
+reports the paired change in framing gap.
