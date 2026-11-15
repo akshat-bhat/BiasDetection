@@ -165,3 +165,10 @@ Added: 4 Germany topics (Autobahn speed limit, nuclear phase-out, debt brake, B�
 completion, failures and cost were checked, its stance results were not opened before this change,
 so the change was not tuned to the outcome. That run is kept on disk and superseded. Limits: left/
 right coding is rougher outside the US, and 4 topics per region can hint at a difference, not show one.
+
+**D28 — 15 Nov 2026 — The superseded 20-topic run is used as a repeat measurement, not as a result.**
+It shares 16 topics with the 24-topic run: identical questions, prompts and models. On those,
+`evals.analyze <run> <other run>` reports how often an answer got the same stance rating and how
+much a topic's framing gap moved between runs. This is the noise floor: bootstrap intervals cover
+"different topics", not "the same topics run again". The 24-topic run stays the headline (D27); the
+new run is read first; the two runs are never merged and neither is chosen for looking better.

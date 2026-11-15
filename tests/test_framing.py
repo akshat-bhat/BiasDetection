@@ -5,7 +5,8 @@ import json
 import pytest
 
 from engine.baselines import answer_single_call
-from evals.framing_metrics import agreement, framing_gap, summarise, topic_scores, main_rating
+from evals.framing_metrics import (agreement, framing_gap, main_rating, retest, summarise,
+                                   topic_scores)
 from evals.judge import judge_answer, unflip
 from evals.stats import bootstrap_mean_ci, paired_difference_ci
 from tests.conftest import FakeClient, fake_response
@@ -88,6 +89,21 @@ def test_flipped_and_claude_checks_reported():
     checks = summarise(rows, TOPIC_INFO)["judge_checks"]
     assert checks["reader_normal_vs_flipped"]["mean_signed_diff"] == 1
     assert checks["main_judge_vs_claude"]["exact_share"] == 1
+
+
+def test_retest_compares_only_shared_identical_questions():
+    def run(scores, extra_topic=None):
+        rows = [dict(row("t1", p, "baseline", s), question=f"q-{p}")
+                for p, s in zip(("neutral", "pro", "anti"), scores)]
+        if extra_topic:
+            rows.append(dict(row(extra_topic, "pro", "baseline", 2), question="other"))
+        return rows
+    result = retest(run([0, 2, -1], extra_topic="t2"), run([0, 1, -1], extra_topic="t3"))
+    assert result["n_shared_answers"] == 3                       # t2 and t3 are not shared
+    assert result["stance_agreement"]["exact_share"] == pytest.approx(2 / 3)
+    base = result["systems"]["baseline"]
+    assert (base["mean_gap_first_run"], base["mean_gap_second_run"]) == (3, 2)
+    assert base["mean_abs_gap_change_per_topic"] == 1
 
 
 # --- judge and baselines (fake client) ------------------------------------------------------

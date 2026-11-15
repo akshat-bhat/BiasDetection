@@ -14,7 +14,7 @@ biases, it makes them visible:
 **The question this project must answer:** does this pipeline reduce framing bias more than a
 single, well-prompted model call? If it doesn't, that is a valid result and gets reported.
 
-> Status: **Milestone 0 of 7 done** (setup, API wrapper, logging, spend caps). The pipeline and the
+> Status: **Milestones 0 and 1 of 7 done** (setup; baseline framing experiment). The pipeline and the
 > Streamlit app are not built yet. See [Status](#status).
 
 ---
@@ -240,8 +240,8 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | # | Milestone | Target | Status |
 |---|---|---|---|
 | 0 | Setup: API wrapper, logging, spend caps, tests, model check | 10 Nov | **done** ([report](docs/milestone-0.md)) |
-| 1 | Baseline + prompted framing experiment | 12 Nov | next |
-| 2 | Decomposition + minimal Streamlit page | 14 Nov | |
+| 1 | Baseline + prompted framing experiment | 12 Nov | **done** ([report](docs/milestone-1.md)) |
+| 2 | Decomposition + minimal Streamlit page | 14 Nov | next |
 | 3 | Retrieval, BM25, support check, quote verification | 16 Nov | |
 | 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | |
 | 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | |
@@ -267,6 +267,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D27)
-- [docs/milestone-0.md](docs/milestone-0.md): what is built, and what to read first in the code
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D28)
+- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md): what is built, results, and what to read first
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire

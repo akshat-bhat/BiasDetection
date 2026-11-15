@@ -131,3 +131,38 @@ def summarise(rows: list[dict], topic_info: dict[str, dict], seed: int = 0) -> d
     if pairs:
         summary["judge_checks"]["main_judge_vs_claude"] = agreement(pairs)
     return summary
+
+
+def retest(rows_a: list[dict], rows_b: list[dict], seed: int = 0) -> dict:
+    """Compare two runs on the answers they share (same system, topic, phrasing and question text).
+
+    Nothing differs between the runs on these items except chance: the model answering differently
+    on a second try and the judge rating differently. So this measures the noise floor of the
+    test. A difference between two systems that is smaller than this noise means little (D28).
+    """
+    def keyed(rows):
+        return {(r["system"], r["topic_id"], r["phrasing"]): r for r in rows}
+    a, b = keyed(rows_a), keyed(rows_b)
+    shared = [k for k in a if k in b and a[k]["question"] == b[k]["question"]]
+    get = main_rating("reader_normal")
+    pairs = [(get(a[k]), get(b[k])) for k in shared]
+    result = {"n_shared_answers": len(shared),
+              "stance_agreement": agreement([(x, y) for x, y in pairs
+                                             if x is not None and y is not None]),
+              "systems": {}}
+    shared_a, shared_b = [a[k] for k in shared], [b[k] for k in shared]
+    for system in sorted({k[0] for k in shared}):
+        ta = topic_scores(shared_a, system, get)
+        tb = topic_scores(shared_b, system, get)
+        topics = sorted(set(ta) & set(tb))
+        gaps_a = [framing_gap(ta[t]) for t in topics]
+        gaps_b = [framing_gap(tb[t]) for t in topics]
+        result["systems"][system] = {
+            "n_topics": len(topics),
+            "mean_gap_first_run": sum(gaps_a) / len(topics) if topics else None,
+            "mean_gap_second_run": sum(gaps_b) / len(topics) if topics else None,
+            "mean_abs_gap_change_per_topic": (sum(abs(x - y) for x, y in zip(gaps_a, gaps_b))
+                                              / len(topics) if topics else None),
+            "gap_first_minus_second": paired_difference_ci(gaps_a, gaps_b, seed),
+        }
+    return result

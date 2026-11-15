@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from evals.framing_metrics import agreement
+from evals.framing_metrics import agreement, retest
 
 
 def fmt(ci: dict) -> str:
@@ -123,20 +123,34 @@ def print_run(run_dir: Path) -> dict:
     return summary
 
 
+def print_retest(run_a: Path, run_b: Path) -> None:
+    """Repeat-measurement check on the answers two runs share (D28). Saved in the first run's folder."""
+    result = retest(load_run(run_a)[2], load_run(run_b)[2])
+    print(f"\n=== Repeat measurement: {run_a.name} vs {run_b.name} ===")
+    if not result["n_shared_answers"]:
+        print("  The runs share no identical questions.")
+        return
+    a = result["stance_agreement"]
+    print(f"  {result['n_shared_answers']} shared answers (same system, topic, phrasing, question).")
+    print(f"  Same stance rating both times: {a['exact_share']:.0%}; within 1 point: "
+          f"{a['within_1_share']:.0%}; mean abs diff {a['mean_abs_diff']:.2f}")
+    for name, s in result["systems"].items():
+        print(f"  {name:<10} framing gap on {s['n_topics']} shared topics: "
+              f"{s['mean_gap_first_run']:.2f} vs {s['mean_gap_second_run']:.2f}; a topic's gap "
+              f"changed by {s['mean_abs_gap_change_per_topic']:.2f} on average; difference "
+              f"{fmt(s['gap_first_minus_second'])} -> {s['gap_first_minus_second'].get('verdict')}")
+    out = run_a / f"retest_vs_{run_b.name}.json"
+    out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print(f"  Saved: {out}")
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit("Usage: python -m evals.analyze <run_dir> [<other_run_dir>]")
-    current = print_run(Path(sys.argv[1]))
+    print_run(Path(sys.argv[1]))
     if len(sys.argv) > 2:
-        previous = print_run(Path(sys.argv[2]))
-        print("\n=== Change in reader-conclusion framing gap (first run minus second run) ===")
-        for name in current["systems"]:
-            if name in previous["systems"]:
-                a = current["systems"][name]["reader_conclusion"]["framing_gap"]["mean"]
-                b = previous["systems"][name]["reader_conclusion"]["framing_gap"]["mean"]
-                if a is not None and b is not None:
-                    print(f"  {name:<10} {a:.2f} vs {b:.2f}  ({a - b:+.2f})")
-
+        print_run(Path(sys.argv[2]))
+        print_retest(Path(sys.argv[1]), Path(sys.argv[2]))
 
 if __name__ == "__main__":
     main()
