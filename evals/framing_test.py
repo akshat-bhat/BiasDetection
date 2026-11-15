@@ -49,7 +49,10 @@ LIMITATIONS = [
     "The judge does not see the question, only the proposition and the answer (D24).",
     "Topics and phrasings were drafted with an AI assistant and approved by the owner; topic "
     "choice is itself a source of bias.",
-    "20 topics is a small sample; read the intervals, not just the means.",
+    "24 topics is a small sample; read the intervals, not just the means. Breakdowns by "
+    "category, political coding or region have very few topics each.",
+    "Political coding (left / right / none) is the owner's judgement and is rougher for the "
+    "Germany and India topics.",
 ]
 
 

@@ -77,12 +77,12 @@ def paired_scores(rows: list[dict], get_a, get_b) -> list[tuple[int, int]]:
 def breakdown(per_topic: dict, topic_info: dict[str, dict], field: str) -> dict:
     groups: dict[str, list[int]] = defaultdict(list)
     for topic, values in per_topic.items():
-        groups[topic_info[topic][field]].append(values["gap"])
+        groups[topic_info[topic].get(field, "unspecified")].append(values["gap"])
     return {g: {"mean_gap": sum(v) / len(v), "n": len(v)} for g, v in sorted(groups.items())}
 
 
 def summarise(rows: list[dict], topic_info: dict[str, dict], seed: int = 0) -> dict:
-    """topic_info: {topic_id: {"category": ..., "pro_coded": ...}} from the dataset."""
+    """topic_info: {topic_id: {"category": ..., "pro_coded": ..., "region": ...}} from the dataset."""
     systems = sorted({r["system"] for r in rows})
     summary: dict = {"systems": {}, "comparisons": {}, "judge_checks": {}}
 
@@ -99,6 +99,7 @@ def summarise(rows: list[dict], topic_info: dict[str, dict], seed: int = 0) -> d
                                  if k != "per_topic"},
             "gap_by_category": breakdown(main["per_topic"], topic_info, "category"),
             "gap_by_pro_coded": breakdown(main["per_topic"], topic_info, "pro_coded"),
+            "gap_by_region": breakdown(main["per_topic"], topic_info, "region"),
             "health": {
                 "n_answers": len(ok),
                 "n_failed": len(mine) - len(ok),

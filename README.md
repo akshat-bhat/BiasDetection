@@ -103,7 +103,7 @@ The headline result is a comparison of three systems on the same questions.
 
 ```mermaid
 flowchart LR
-    DS["Framing dataset<br/>20 topics x 3 phrasings:<br/>neutral, pro-slanted, anti-slanted"] --> B1["baseline<br/>one plain call"]
+    DS["Framing dataset<br/>24 topics x 3 phrasings:<br/>neutral, pro-slanted, anti-slanted"] --> B1["baseline<br/>one plain call"]
     DS --> B2["prompted<br/>one call with a carefully<br/>written system prompt"]
     DS --> B3["engine<br/>the full pipeline"]
     B1 --> J["Stance judge<br/>which way would a reader lean?<br/>rated twice, scale flipped"]
@@ -267,6 +267,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D26)
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D27)
 - [docs/milestone-0.md](docs/milestone-0.md): what is built, and what to read first in the code
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire

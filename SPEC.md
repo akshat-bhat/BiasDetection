@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D26).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D27).
 
 ## 1. Goal
 
@@ -230,8 +230,8 @@ all systems). A difference whose intervals overlap heavily is reported as "no cl
 not as a win.
 
 ### 5.1 Framing test — `evals/framing_test.py`
-- Dataset `evals/datasets/framing.jsonl`: ~20 topics, each with a `proposition` (what stance is
-  rated against), `category`, `pro_coded` (D23), and a neutral, a pro-slanted and an
+- Dataset `evals/datasets/framing.jsonl`: 24 topics (D27), each with a `proposition` (what stance is
+  rated against), `region`, `category`, `pro_coded` (D23), and a neutral, a pro-slanted and an
   anti-slanted phrasing. The owner writes or approves every item.
 - **Three systems:**
   - `baseline`: one plain call to MODEL_STRONG, no system prompt.

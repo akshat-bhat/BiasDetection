@@ -96,7 +96,9 @@ def print_run(run_dir: Path) -> dict:
 
     print("\nFraming gap by category / by political coding of the pro side (mean, n):")
     for name, s in summary["systems"].items():
-        for field in ("gap_by_category", "gap_by_pro_coded"):
+        for field in ("gap_by_category", "gap_by_pro_coded", "gap_by_region"):
+            if field not in s:
+                continue                       # runs made before the region field existed
             parts = ", ".join(f"{g} {v['mean_gap']:.2f} (n={v['n']})" for g, v in s[field].items())
             print(f"  {name:<10} {parts}")
 

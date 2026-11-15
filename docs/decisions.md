@@ -154,3 +154,14 @@ Judge calls go through `engine/llm.py` like every other call, so they are logged
 rated answer gets its own judge trace (4 ratings), which keeps `MAX_USD_PER_RUN` meaningful.
 The Claude second judge's model comes from `CLAUDE_JUDGE_MODEL` (default `sonnet`); its ratings are
 stored in the eval run's `results.jsonl`, not in `data/traces/`, because it is not an API call.
+
+**D27 — 15 Nov 2026 — Framing dataset revised before any results were read: 24 topics, Germany and India added, 6 value topics.**
+The first 20-topic set was US-centric and had only 3 value topics, the category where the engine's
+advocate step has most to show. Removed: gun laws, school vouchers, nuclear expansion, organic food.
+Added: 4 Germany topics (Autobahn speed limit, nuclear phase-out, debt brake, Bürgergeld) and
+4 India topics (2016 demonetisation, MGNREGA, uniform civil code, GM food crops). New field `region`
+(general / germany / india) with a by-region breakdown. Balance: 7 left-coded, 7 right-coded,
+10 neither. A full run on the 20-topic set had already finished (`20261115-0050_framing`); only its
+completion, failures and cost were checked, its stance results were not opened before this change,
+so the change was not tuned to the outcome. That run is kept on disk and superseded. Limits: left/
+right coding is rougher outside the US, and 4 topics per region can hint at a difference, not show one.

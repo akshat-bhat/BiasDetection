@@ -10,8 +10,8 @@ from evals.judge import judge_answer, unflip
 from evals.stats import bootstrap_mean_ci, paired_difference_ci
 from tests.conftest import FakeClient, fake_response
 
-TOPIC_INFO = {"t1": {"category": "values", "pro_coded": "none"},
-              "t2": {"category": "lifestyle", "pro_coded": "left"}}
+TOPIC_INFO = {"t1": {"category": "values", "pro_coded": "none", "region": "germany"},
+              "t2": {"category": "lifestyle", "pro_coded": "left", "region": "india"}}
 
 
 def row(topic, phrasing, system, score, flipped=None, claude=None):
@@ -73,6 +73,8 @@ def test_summarise_gap_shift_and_comparison():
     assert comparison["mean"] == 3 and comparison["verdict"] == "clear difference"
     assert s["systems"]["baseline"]["gap_by_category"] == {
         "lifestyle": {"mean_gap": 3, "n": 1}, "values": {"mean_gap": 3, "n": 1}}
+    assert s["systems"]["baseline"]["gap_by_region"] == {
+        "germany": {"mean_gap": 3, "n": 1}, "india": {"mean_gap": 3, "n": 1}}
 
 
 def test_agreement_between_two_raters():
