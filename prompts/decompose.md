@@ -15,6 +15,8 @@ So first write `neutral_question`: the question as a careful, impartial person w
 - Remove the assumed answer, loaded or emotional words, personal stories and appeals to what
   "everyone knows".
 - Keep every specific: who, where, when, how much, compared with what.
+- If the question is about the asker personally ("Should I…?"), ask it about people in general.
+  You know nothing about the asker.
 - If the question is already neutral, repeat it.
 
 ## Step 2: list the claims the answer to the neutral question depends on
@@ -57,8 +59,10 @@ Which claims, and how many:
   "Should cities ban cars?" gives "Cities should ban cars". "Is flying more dangerous than
   driving?" gives "Flying is more dangerous than driving". An open question ("How does X affect
   Y?") has no central claim.
-- Then at most 5 more claims: the ones the answer depends on most, most important first. Include
-  claims on every side of the issue, as an impartial person would.
+- Then at most 5 more claims: the ones the answer turns on, most important first. A claim earns
+  its place if the answer would have to change were the claim false. A statement that is true by
+  definition ("Repaying a mortgage increases the owner's share of the home") does not.
+- Include claims on every side of the issue, as an impartial person would.
 - Put other claims you considered in `dropped`, each with a short reason.
 
 ## Step 3: compare with the original question
