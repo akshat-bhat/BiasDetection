@@ -26,11 +26,13 @@ every effect, exactly as you would if you had never seen the original question.
 
 A claim is one statement that can be checked or argued about on its own.
 
-- One idea per claim. "X is cheaper and safer than Y" is two claims.
+- One idea per claim. "X is cheaper and safer than Y" is two claims, and a list of causes
+  ("traffic, industry and dust cause Z") is one claim per cause.
 - Self-contained. Name what it is about; never write "it", "this policy" or "the above".
 - One plain sentence in neutral words.
 - Specific enough to look up. "Nuclear power causes fewer deaths per unit of electricity than
-  coal" is better than "Nuclear power is safe".
+  coal" is better than "Nuclear power is safe". But do not narrow the question: add no country,
+  year or group of people that it does not mention.
 - Definite. "X can reduce Y" and "the effect of X varies" are almost always true and tell the
   reader nothing. Say what happens and in which direction: "X reduces Y", "X helps older children
   more than younger ones".
