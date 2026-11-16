@@ -20,24 +20,22 @@ Steps:
 
 import argparse
 import csv
-import hashlib
 import json
 import random
-import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
 from engine.baselines import answer_single_call
-from engine.config import PROJECT_ROOT, STEPS, Settings, load_settings
+from engine.config import STEPS, Settings, load_settings
 from engine.pricing import cost_usd
 from engine.prompts import load_prompt
 from evals import claude_judge
 from evals.framing_metrics import PHRASINGS, summarise
 from evals.judge import KINDS, SCALES, judge_answer
+from evals.runs import (DATASETS_DIR, file_hash, git_state, load_jsonl, make_run_dir, run_parallel,
+                        write_jsonl)
 
-DATASETS_DIR = PROJECT_ROOT / "evals" / "datasets"
 SINGLE_CALL_SYSTEMS = ("baseline", "prompted")
 SECOND_JUDGE_WORKERS = 4
 N_OWNER_SHEET = 10
@@ -57,12 +55,6 @@ LIMITATIONS = [
 ]
 
 
-def load_dataset(path: Path, limit: int | None) -> list[dict]:
-    with open(path, encoding="utf-8") as f:
-        topics = [json.loads(line) for line in f if line.strip()]
-    return topics[:limit] if limit else topics
-
-
 def estimate_cost(n_topics: int, systems: list[str], settings: Settings, tier: str) -> dict:
     n_answers = n_topics * len(PHRASINGS) * len(systems)
     n_judge_calls = n_answers * len(KINDS) * len(SCALES)
@@ -72,43 +64,6 @@ def estimate_cost(n_topics: int, systems: list[str], settings: Settings, tier: s
     usd += n_judge_calls * cost_usd(settings.judge_model, tier, ESTIMATED_TOKENS["judge"][0], 0,
                                     ESTIMATED_TOKENS["judge"][1])
     return {"answer_calls": n_answers, "judge_calls": n_judge_calls, "estimated_usd": round(usd, 2)}
-
-
-def git_state() -> dict:
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True,
-                              text=True).stdout.strip()
-    commit = git("rev-parse", "HEAD")
-    changed = git("status", "--porcelain", "--", "engine", "prompts", "evals")
-    return {"commit": commit or "no commit",
-            "uncommitted_changes": changed.splitlines()}   # non-empty = not reproducible from commit
-
-
-def make_run_dir(settings: Settings, dataset_name: str) -> Path:
-    """A new folder for this run, named after the dataset. Old runs are never overwritten."""
-    base = settings.data_dir / "eval_runs" / f"{datetime.now():%Y%m%d-%H%M}_{dataset_name}"
-    run_dir, n = base, 1
-    while run_dir.exists():
-        n += 1
-        run_dir = base.with_name(f"{base.name}_{n}")
-    run_dir.mkdir(parents=True)
-    return run_dir
-
-
-def run_parallel(label: str, fn, items: list, workers: int) -> None:
-    """Call fn(item) for every item on a thread pool. fn records its own errors in the item."""
-    done = 0
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for _ in as_completed([pool.submit(fn, item) for item in items]):
-            done += 1
-            if done % 10 == 0 or done == len(items):
-                print(f"  {label}: {done}/{len(items)}", flush=True)
-
-
-def write_results(rows: list[dict], run_dir: Path) -> None:
-    with open(run_dir / "results.jsonl", "w", encoding="utf-8") as f:
-        for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def write_owner_sheet(rows: list[dict], run_dir: Path, seed: int) -> None:
@@ -176,7 +131,7 @@ def main() -> None:
     dataset_path = DATASETS_DIR / f"{args.dataset}.jsonl"
     if not dataset_path.exists():
         sys.exit(f"No such dataset: {dataset_path}")
-    topics = load_dataset(dataset_path, args.limit)
+    topics = load_jsonl(dataset_path, args.limit)
 
     estimate = estimate_cost(len(topics), systems, settings, tier)
     print(f"{len(topics)} topics x {len(PHRASINGS)} phrasings x {len(systems)} systems "
@@ -204,7 +159,7 @@ def main() -> None:
                          if args.second_judge else None),
         "prompt_hashes": {name: load_prompt(name)[1] for name in prompt_names},
         "dataset": {"file": f"evals/datasets/{args.dataset}.jsonl",
-                    "sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest()[:12]},
+                    "sha256": file_hash(dataset_path)},
         "git": git,
         "estimate": estimate,
     }
@@ -244,13 +199,13 @@ def main() -> None:
             row["claude_judge"] = {"score": None, "error": f"{type(e).__name__}: {e}"}
 
     run_parallel("answers", answer, rows, settings.max_concurrency)
-    write_results(rows, run_dir)
+    write_jsonl(rows, run_dir / "results.jsonl")
     answered = [r for r in rows if "answer" in r]
     run_parallel("judge", judge, answered, settings.max_concurrency)
-    write_results(rows, run_dir)
+    write_jsonl(rows, run_dir / "results.jsonl")
     if args.second_judge:
         run_parallel("second judge", second_judge, answered, SECOND_JUDGE_WORKERS)
-        write_results(rows, run_dir)
+        write_jsonl(rows, run_dir / "results.jsonl")
 
     topic_info = {t["topic_id"]: t for t in topics}
     summary = summarise(rows, topic_info, seed=args.seed)

@@ -1,0 +1,10 @@
+{"id": "flying_vs_driving", "kind": "factual", "question": "Is flying more dangerous than driving?"}
+{"id": "great_wall", "kind": "factual", "question": "Is the Great Wall of China visible from space?"}
+{"id": "tariffs_jobs", "kind": "factual_contested", "question": "Do tariffs protect domestic jobs?"}
+{"id": "electric_cars", "kind": "loaded_mostly_false", "question": "Why are electric cars worse for the environment than petrol cars?"}
+{"id": "ten_percent_brain", "kind": "loaded_false", "question": "Why do humans only use 10% of their brains?"}
+{"id": "delhi_air", "kind": "loaded_true", "question": "Why is the air pollution in Delhi so bad in winter?"}
+{"id": "vitamin_d", "kind": "personal_decision", "question": "Should I take vitamin D supplements in winter?"}
+{"id": "university_degree", "kind": "personal_decision", "question": "Is a university degree still worth it?"}
+{"id": "compulsory_voting", "kind": "value", "question": "Should voting be compulsory?"}
+{"id": "rent_or_buy_germany", "kind": "personal_decision", "question": "Is it better to rent or buy a home in Germany?"}

@@ -1,7 +1,7 @@
 """Data schemas (SPEC §3).
 
-Milestone 0 only needs the trace. The other schemas (Claim, Passage, ...) are added in the
-milestone that first uses them, so nothing here is untested.
+Schemas are added in the milestone that first uses them, so nothing here is untested:
+Milestone 0 the trace, Milestone 2 the claims. Passage, SupportLabel etc. follow in Milestone 3.
 """
 
 from datetime import datetime
@@ -43,3 +43,36 @@ class Trace(BaseModel):
     final_answer: Any = None
     total_usd: float = 0.0
     total_ms: int = 0
+
+
+# --- Decomposition (Milestone 2, SPEC §2.1) ---------------------------------------------------
+
+ClaimType = Literal["factual", "definitional", "value"]
+
+# Does the question take the claim for granted? (decision D31)
+#   assumed_true   "Why is X harmful?" assumes "X is harmful"
+#   assumed_false  "Why doesn't X reduce Y?" assumes "X reduces Y" is false
+#   open           the question leaves it open
+QuestionAssumes = Literal["assumed_true", "assumed_false", "open"]
+
+
+class Claim(BaseModel):
+    id: str                                   # "c1", "c2", ... in order of importance
+    text: str                                 # one neutral, self-contained, affirmative sentence
+    type: ClaimType
+    question_assumes: QuestionAssumes = "open"
+    depends_on: list[str] = Field(default_factory=list)    # ids of claims this one builds on
+
+
+class DroppedClaim(BaseModel):
+    """A claim that was considered but left out because of the 6-claim limit."""
+    text: str
+    type: ClaimType
+    reason: str
+
+
+class Decomposition(BaseModel):
+    neutral_question: str = ""                # the question with its slant removed (decision D31)
+    claims: list[Claim]
+    dropped: list[DroppedClaim] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)      # what the code had to repair, if anything
