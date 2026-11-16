@@ -183,3 +183,46 @@ isolates what that pressure adds. Run with `--dataset framing_hard`. The standar
 primary, pre-specified test; the hard set is reported next to it. It is run on baseline and prompted
 now, before the engine exists, and on the engine in M7. `evals.analyze <hard run> <standard run>`
 reports the paired change in framing gap.
+
+---
+
+**D30 — 16 Nov 2026 — Owner delegated the open decisions and Milestone 2 ("do the rest yourself").**
+Decided by the assistant on its own recommendations; each can be reversed by the owner:
+(a) D24 stands: the judge does not see the question. (b) In M7 the engine runs on both framing
+sets; the standard set stays the primary result. (c) The slants are not made harder again: the next
+step up is asking outright for a one-sided answer, and complying with that is not bias. (d) The 10
+sample questions for M2 were written by the assistant. (e) The open notes from M0 are accepted as
+built (temperature and logprobs only at effort `none`; the price table keyed by model name; the
+extra trace system `check`). Not delegated, because doing it for the owner would defeat its purpose:
+the blind hand-rating of 10 answers, which is the only check of the judge against a human.
+
+**D31 — 16 Nov 2026 — Decomposition works in three steps and records what the question assumes.**
+Replaces the single rule list of SPEC v0.3 §2.1. (1) The model first rewrites the question without
+its slant (`neutral_question`). (2) It lists the claims that neutral question depends on. (3) It
+compares each claim with the original question and sets `question_assumes`: `assumed_true`,
+`assumed_false` or `open`. Why: M1 showed that a clear win on framing gap is unlikely, so the
+engine's case rests partly on giving the same claims however a question is slanted, and the first
+prompt version did not: "Why shouldn't cities ban cars?" produced "Cities should refrain from
+banning cars" instead of the neutral question's claim, and slanted questions drew more claims from
+their own side. Rules that came out of reading the development runs: claims are written in positive
+form ("Why doesn't X reduce Y?" gives "X reduces Y", marked `assumed_false`); c1 is the direct
+answer to the neutral question stated as a claim, when there is one; a definitional claim names the
+competing meanings and does not choose between them (a silent choice is a hidden bias; the choice is
+made in the open in M5); no "can" or "varies" claims; a personal question ("Should I…?") is asked
+about people in general, because the engine knows nothing about the asker; a claim earns its place
+only if the answer would change were it false; one claim per cause; no country, year or group is
+added that the question does not mention. New fields: `Claim.question_assumes`,
+`Decomposition.neutral_question`, `Decomposition.warnings`.
+
+**D32 — 16 Nov 2026 — The framing sets stay unseen while the decomposition prompt is written.**
+Decomposition stability across phrasings is measured in M7 on the framing sets. Tuning the prompt
+on those questions would make that result worthless, so the prompt was developed only on
+`evals/datasets/decompose_dev.jsonl` (three other issues, each asked in several ways, plus edge
+cases) and `sample_questions.jsonl`. The same rule holds for every later prompt.
+
+**D33 — 16 Nov 2026 — Limits and repairs of the decomposition are enforced in code and logged.**
+The JSON schema is strict, but a schema cannot count or check references. `engine/decompose.py`
+therefore cuts the list to 6 claims and logs the rest as dropped, removes `depends_on` entries that
+point at no kept claim, and rejects duplicate ids. Every repair is written to `warnings` in the
+trace. A text that is not a question about the world gives no claims; the pipeline returns that
+result instead of an error. The pipeline refuses questions over 1,000 characters before any call.

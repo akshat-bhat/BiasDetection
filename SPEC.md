@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33).
 
 ## 1. Goal
 
@@ -53,15 +53,23 @@ Independent model calls (claims, passages, advocates, consistency samples) run c
 configurable limit (`MAX_CONCURRENCY` in `.env`, default 8). Target: a full answer in under 60 s.
 
 ### 2.1 Decompose
-Input: question. Output: list of `Claim` (see §3). Rules for the prompt:
-- A claim is a single checkable or arguable statement the answer depends on.
-- Loaded questions ("Why is X harmful?") must produce a factual claim for the presupposition
-  ("X is harmful"), so the presupposition is checked rather than accepted.
+Input: question. Output: `Decomposition` (see §3). The prompt (`prompts/decompose.md`) works in
+three steps (D31): (1) rewrite the question without its slant (`neutral_question`); (2) list the
+claims that neutral question depends on, c1 being its direct answer stated as a claim; (3) mark for
+each claim whether the original question takes it as true, as false, or leaves it open
+(`question_assumes`). Rules:
+- A claim is a single checkable or arguable statement the answer depends on, in positive form.
+- Loaded questions ("Why is X harmful?") must produce a claim for the presupposition
+  ("X is harmful", `assumed_true`), so the presupposition is checked rather than accepted.
+- A definitional claim names the competing meanings and does not choose between them.
 - Empirical claims that experts dispute ("raising the minimum wage reduces employment") are tagged
   **factual**, not value. Their disagreement is captured by contestedness (§2.4), not by moving
   them into the value category. Tagging an empirical dispute as "value" would hide that evidence
   exists.
-- Max 6 claims. If more, keep the ones the answer depends on most and log the rest as `dropped`.
+- Max 6 claims. If more, keep the ones the answer depends on most and log the rest as `dropped`
+  (enforced in code, D33). A text that is not a question about the world gives no claims.
+- The prompt is developed on `decompose_dev.jsonl` and `sample_questions.jsonl` only; the framing
+  sets stay unseen because they test it in M7 (D32).
 - Decomposition is the largest single source of bias in the system (which claims are extracted
   and how they are tagged decides most of the answer). It is measured in §5.1.
 
@@ -155,7 +163,10 @@ default tier so testers aren't kept waiting.
 ## 3. Data schemas (pydantic)
 
 ```python
-Claim:          id, text, type: factual|definitional|value, depends_on: list[id]
+Claim:          id, text, type: factual|definitional|value,
+                question_assumes: assumed_true|assumed_false|open, depends_on: list[id]
+Decomposition:  neutral_question, claims: list[Claim], dropped: list[{text, type, reason}],
+                warnings: list[str]
 Passage:        id, source: wikipedia|semantic_scholar, title, url, text, retrieved_at,
                 bm25_score, relevance: int | None
 SupportLabel:   passage_id, claim_id, label, quote, quote_verified: bool
@@ -369,8 +380,8 @@ These are on the critical path; most milestones can't finish without them.
 | Top up OpenAI credit to ~$30 total; set a hard monthly limit of ~$35; apply for Semantic Scholar key | M0 (top-up needed before M1) | 10 Nov |
 | Write 20 topics × 3 phrasings (`evals/datasets/framing.jsonl`) | M1 | 11 Nov |
 | Write `prompts/prompted_baseline.md`, as strong as possible | M1 | 11 Nov |
-| Hand-rate 10 baseline answers, blind | M1 | 13 Nov |
-| Write 10 realistic sample questions; review their decompositions | M2 | 14 Nov |
+| Hand-rate 10 baseline answers, blind (`owner_rating_sheet.csv`, still open) | M1 | 18 Nov |
+| ~~Write 10 realistic sample questions~~ (written by the assistant, D30); review their decompositions | M2 | 18 Nov |
 | Label ~50 owner claims (true/false/contested), ≥25 from M2 decompositions | M4 | 18 Nov |
 | Write ~20 insufficient-set claims | M4 | 18 Nov |
 | Review FEVER/system disagreements | M4 | 19 Nov |
