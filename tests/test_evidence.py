@@ -70,6 +70,7 @@ def test_a_supported_label_with_a_real_quote_is_kept(settings):
     assert label.label == "supports" and label.quote_verified and not label.quote_failed
     request = llm.client.requests[0]
     assert request["model"] == "gpt-6-luna" and request["reasoning_effort"] == "none"
+    assert request["temperature"] == 0
     assert request["response_format"]["json_schema"]["schema"] == SUPPORT_SCHEMA
 
 

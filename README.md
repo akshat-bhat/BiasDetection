@@ -14,8 +14,8 @@ biases, it makes them visible:
 **The question this project must answer:** does this pipeline reduce framing bias more than a
 single, well-prompted model call? If it doesn't, that is a valid result and gets reported.
 
-> Status: **Milestones 0–2 of 7 done** (setup; baseline framing experiment; decomposition and a first
-> Streamlit page). The rest of the pipeline (sources, verdicts, full answer) is not built yet.
+> Status: **Milestones 0–3 of 7 done** (setup; baseline framing experiment; decomposition; sources
+> with verified quotes). Verdicts, confidence, perspectives and the critic are not built yet.
 
 ---
 
@@ -249,8 +249,8 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | 0 | Setup: API wrapper, logging, spend caps, tests, model check | 10 Nov | **done** ([report](docs/milestone-0.md)) |
 | 1 | Baseline + prompted framing experiment | 12 Nov | **done** ([report](docs/milestone-1.md)) |
 | 2 | Decomposition + minimal Streamlit page | 14 Nov | **done** ([report](docs/milestone-2.md)) |
-| 3 | Retrieval, BM25, support check, quote verification | 16 Nov | next |
-| 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | |
+| 3 | Retrieval, BM25, support check, quote verification | 16 Nov | **done** ([report](docs/milestone-3.md)) |
+| 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | next |
 | 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | |
 | 6 | App polish, password, feedback link, deploy | 22 Nov | |
 | 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | |
@@ -274,6 +274,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D35)
-- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md): what is built, results, and what to read first
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D36)
+- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md), [docs/milestone-3.md](docs/milestone-3.md): what is built, results, and what to read first
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire

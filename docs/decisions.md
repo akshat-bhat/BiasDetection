@@ -281,6 +281,11 @@ says, but the trace now records `quote_problem: stitched | not_found`, and only 
 as fabrication. The first run's 6/96 is therefore 0 invented, 6 stitched.
 (e) Semantic Scholar refused 7 of 59 requests at 1.2 s spacing and sends no Retry-After: now 1.5 s
 spacing and retries after 2, 4, 8, 16 s.
+(f) Added after the second run: queries, relevance and support check run at temperature 0. At the
+default (1.0) the same claim got different queries in each run, and Wikipedia's search is so
+sensitive to wording that this alone changed what was found ("Great Wall Moon visibility" found
+three contradicting passages; "Great Wall Moon visibility unaided eye" found none). Temperature 0
+makes retrieval repeatable, which the M7 stability numbers need. Checked with a smoke test only.
 Caveat for M4: the owner set's Part A claims come from the same 10 questions these prompts were
 revised on. The fixes are general rules, not topic-specific, but M4 reports owner-set results for
 Part A and Part B separately so any advantage shows.

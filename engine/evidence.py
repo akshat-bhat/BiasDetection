@@ -30,6 +30,9 @@ from engine.schemas import Claim, ClaimEvidence, Passage, SupportLabel
 MAX_QUERIES = 3
 MAX_KEPT = 6                 # passages that go to the support check
 MIN_RELEVANCE = 1            # a passage scored 0 ("unrelated") is never support-checked
+# These three steps extract and classify; they should give the same result for the same input,
+# so they run at temperature 0 (D36). Only the verdict samples in Milestone 4 are meant to vary.
+TEMPERATURE = 0
 
 QUERIES_SCHEMA = {
     "type": "object",
@@ -89,7 +92,7 @@ def gather_evidence(claim: Claim, llm: LLM, fetcher: Fetcher) -> ClaimEvidence:
 
 def make_queries(claim: Claim, llm: LLM) -> list[str]:
     result = llm.call("queries", "queries", {"claim": claim.text}, json_schema=QUERIES_SCHEMA,
-                      max_completion_tokens=300)
+                      temperature=TEMPERATURE, max_completion_tokens=300)
     queries = []
     for q in result.parsed["queries"]:
         q = " ".join(q.split())
@@ -103,7 +106,8 @@ def score_relevance(claim: Claim, passages: list[Passage], llm: LLM) -> None:
     numbered = "\n\n".join(f"[{n}] ({source_name(p)}: {p.title})\n{p.text}"
                            for n, p in enumerate(passages, 1))
     result = llm.call("relevance", "relevance", {"claim": claim.text, "passages": numbered},
-                      json_schema=RELEVANCE_SCHEMA, max_completion_tokens=600)
+                      json_schema=RELEVANCE_SCHEMA, temperature=TEMPERATURE,
+                      max_completion_tokens=600)
     scores = {s["passage"]: s["score"] for s in result.parsed["scores"]}
     for n, passage in enumerate(passages, 1):
         passage.relevance = scores.get(n, 0)
@@ -112,7 +116,8 @@ def score_relevance(claim: Claim, passages: list[Passage], llm: LLM) -> None:
 def check_support(claim: Claim, passage: Passage, llm: LLM) -> SupportLabel:
     result = llm.call("support_check", "support_check",
                       {"claim": claim.text, "title": passage.title, "passage": passage.text},
-                      json_schema=SUPPORT_SCHEMA, max_completion_tokens=600)
+                      json_schema=SUPPORT_SCHEMA, temperature=TEMPERATURE,
+                      max_completion_tokens=600)
     model_label, quote = result.parsed["label"], result.parsed["quote"].strip()
     verified = bool(quote) and quote_in_passage(quote, passage.text)
     failed = model_label != "irrelevant" and not verified
