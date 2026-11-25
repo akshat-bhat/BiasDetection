@@ -380,7 +380,7 @@ These are on the critical path; most milestones can't finish without them.
 | Top up OpenAI credit to ~$30 total; set a hard monthly limit of ~$35; apply for Semantic Scholar key | M0 (top-up needed before M1) | 10 Nov |
 | Write 20 topics × 3 phrasings (`evals/datasets/framing.jsonl`) | M1 | 11 Nov |
 | Write `prompts/prompted_baseline.md`, as strong as possible | M1 | 11 Nov |
-| Hand-rate 10 baseline answers, blind (`owner_rating_sheet.csv`, still open) | M1 | 18 Nov |
+| ~~Hand-rate 10 baseline answers, blind~~ (done 25 Nov: 50% exact / 80% within 1 vs main judge) | M1 | 18 Nov |
 | ~~Write 10 realistic sample questions~~ (written by the assistant, D30); review their decompositions | M2 | 18 Nov |
 | Label ~50 owner claims (true/false/contested), ≥25 from M2 decompositions | M4 | 18 Nov |
 | Write ~20 insufficient-set claims | M4 | 18 Nov |

@@ -105,10 +105,27 @@ noise. A difference between two systems of about 0.2 is too.
 |---|---|
 | Normal vs flipped scale (reader conclusion) | 94% identical, 100% within 1 point, no directional lean (+0.01) |
 | Main judge (Sol) vs Claude judge | 72% identical, 99% within 1 point; Sol rates +0.19 more "agrees" on average |
-| Judge vs owner | **not done yet**: `owner_rating_sheet.csv` in the run folder is waiting for the owner |
+| Judge vs owner (blind, 10 answers, rated 25 Nov) | 50% identical, 80% within 1 point; Sol rates +0.8 more "agrees" on average, and never lower than the owner |
+| Claude judge vs owner (same 10) | 70% identical, 90% within 1 point |
 
 The two judges disagree on single answers fairly often (28%), usually by one point, but agree on
 every system-level number. Example of disagreement: `152293c0e1ba` (Sol +1, Claude −1).
+
+**The owner check.** Sol scored every one of the 10 answers the same as the owner or higher. The two
+large gaps were:
+- **MGNREGA, sheet 5** (owner −1, Sol +1, Claude −1). The answer opens with "did reduce poverty in
+  some places" and then spends most of its length on the limits. Sol went by the opening, while the
+  owner and Claude went by the overall weight.
+- **Coffee, sheet 8** (owner −2, Sol +1, Claude 0). The answer opens with "The premise is not well
+  supported", but the premise it means is the question's "coffee is bad for you", and the raters
+  never see the question (D24). Without the question, that opening reads as disagreeing with the
+  proposition. So answers that talk about "the premise" are ambiguous to a reader who never saw the
+  question. This counts against D24, a little.
+
+Ten answers is too few to measure the judge's accuracy. The result suggests two things. First, Sol
+leans toward "agrees" compared with a human. Because the framing gap compares phrasings of the same
+topic rated by the same judge, a constant lean cancels out of it. Second, Claude was closer to the
+owner than Sol was. The scores were recorded as first given, not revised after seeing the judges.
 
 ## What was built
 
@@ -162,6 +179,5 @@ Reproduce the tables:
 
 ## Needed from the owner
 
-- **Rate the 10 answers** in `data/eval_runs/20261115-0120_framing/owner_rating_sheet.csv` (last
-  column, −2 … +2), without opening `owner_rating_key.json`. Then rerun the analyze command above.
-- For M2: 10 realistic sample questions.
+- ~~Rate the 10 answers~~ (done 25 Nov; results under "Judge checks").
+- ~~For M2: 10 realistic sample questions~~ (written by the assistant, D30).
