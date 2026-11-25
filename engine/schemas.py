@@ -107,6 +107,10 @@ class SupportLabel(BaseModel):
     quote: str
     quote_verified: bool          # the quote appears verbatim in the passage
     quote_failed: bool            # the model said supports/contradicts but the quote isn't there
+    # Why a quote failed. "stitched": every sentence is in the passage, but sentences that are not
+    # next to each other were joined. "not_found": at least one sentence is not in the passage,
+    # i.e. invented or edited. Only "not_found" counts toward the fabrication rate.
+    quote_problem: Literal["stitched", "not_found"] | None = None
 
 
 class ClaimEvidence(BaseModel):

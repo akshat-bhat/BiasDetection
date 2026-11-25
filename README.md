@@ -161,7 +161,8 @@ and fill in your key:
 | `EVAL_SERVICE_TIER` | `flex` | Tier for eval scripts. Flex is half price but slower. The app always uses the default tier. |
 | `MAX_CONCURRENCY` | `8` | Max model calls in flight at once |
 | `MAX_QUESTIONS_PER_SESSION` | `5` | Per-visitor limit in the Streamlit app |
-| `S2_API_KEY` | empty | Semantic Scholar key (optional) |
+| `S2_API_KEY` | empty | Semantic Scholar key (optional; without it requests are rate-limited much harder) |
+| `WIKIPEDIA_CONTACT` | empty | An email address or URL of your choice, sent to Wikipedia in the User-Agent. With it Wikipedia allows 200 requests a minute, without it 10, so each question takes minutes ([D35](docs/decisions.md)). |
 | `FEEDBACK_FORM_URL` | | Google Form link with `{answer_id}` placeholder ([docs/feedback-form.md](docs/feedback-form.md)) |
 
 If you switch to a different model, add its prices to [engine/pricing.py](engine/pricing.py)
@@ -186,8 +187,9 @@ results to `data/checks/model_capabilities.json`.
 | Unit tests | `.venv/Scripts/python -m pytest` | now |
 | Model capability check | `.venv/Scripts/python -m engine.check_models` | now |
 | Framing eval | `.venv/Scripts/python -m evals.framing_test --systems baseline,prompted,engine [--limit N] [--dry-run]` | M1 |
-| Streamlit app | `.venv/Scripts/python -m streamlit run app.py` | now (claims only); full in M6 |
+| Streamlit app | `.venv/Scripts/python -m streamlit run app.py` | now (claims and sources); full in M6 |
 | Decompose sample questions | `.venv/Scripts/python -m evals.decompose_samples --dataset sample_questions` | now |
+| Sources and quotes for sample questions | `.venv/Scripts/python -m evals.evidence_samples --dataset sample_questions` | now |
 | Calibration eval | `.venv/Scripts/python -m evals.calibration_test --sets fever,owner,insufficient [--limit N]` | M4 |
 | Analyse eval runs | `.venv/Scripts/python -m evals.analyze <run_dir> [<other_run_dir>]` | M1 |
 
@@ -205,11 +207,15 @@ engine/
   llm.py                the only place the API is called: caps, retries, cost, logging
   pricing.py            price per 1M tokens per model
   prompts.py            load prompts/<name>.md, fill {{variables}}, hash
-  schemas.py            pydantic data models (Trace, TraceStep; more per milestone)
+  schemas.py            pydantic data models (trace, claims, passages, support labels)
   trace.py              writes data/traces/<answer_id>.json and index.jsonl
   check_models.py       Milestone 0 capability check
-  decompose.py, retrieve.py, evidence.py, confidence.py,
-  perspectives.py, critic.py, pipeline.py, baselines.py                       (M1–M5)
+  baselines.py          the two single-call systems                                  (M1)
+  decompose.py          question -> neutral question + up to 6 typed claims          (M2)
+  retrieve.py           Wikipedia + Semantic Scholar, cache, rate limits, BM25       (M3)
+  evidence.py           queries, relevance, support check, quote verification        (M3)
+  pipeline.py           runs the steps in order and writes the trace           (M2, grows)
+  confidence.py, perspectives.py, critic.py                                    (M4–M5)
 prompts/                one .md file per prompt; never inline in Python
 evals/                  framing_test.py, calibration_test.py, analyze.py, stats.py, datasets/   (M1, M4)
 tests/                  unit tests with a fake OpenAI client (no API cost)
@@ -268,6 +274,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D33)
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D35)
 - [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md): what is built, results, and what to read first
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire

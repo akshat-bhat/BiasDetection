@@ -226,3 +226,61 @@ therefore cuts the list to 6 claims and logs the rest as dropped, removes `depen
 point at no kept claim, and rejects duplicate ids. Every repair is written to `warnings` in the
 trace. A text that is not a question about the world gives no claims; the pipeline returns that
 result instead of an error. The pipeline refuses questions over 1,000 characters before any call.
+
+**D34 — 25 Nov 2026 — Retrieval details the spec left open (Milestone 3).** Decided by the
+assistant under D30; each can be reversed.
+(a) **Relevance is scored in one call for all 12 passages**, not one call per passage: 5 calls
+instead of 60 for a typical question. The risk is that a passage's place in the list affects its
+score; the prompt says to ignore it, and BM25 order decides ties.
+(b) **Passages scored 0 ("unrelated") are never support-checked**, so a claim can get fewer than
+6. Checking them would only add "irrelevant" labels.
+(c) **Quote verification ignores whitespace, look-alike characters and outer quote marks.**
+Curly and straight quotes, dash types and Unicode forms (NFKC) count as the same; case and wording
+must match exactly, and "..." joins are rejected. The spec said whitespace only, but a model writing
+a straight apostrophe where the source has a curly one is not inventing a quote, and counting it
+would inflate the fabrication rate.
+(d) **The support check writes the quote before the label**, so the label is based on a sentence
+that was picked first.
+(e) **Search queries name the topic, not the conclusion** ("coffee blood pressure", not "coffee
+raises blood pressure danger"). A query that repeats the claim's direction finds evidence for it
+more easily than evidence against it, and that would be a retrieval bias.
+(f) **Passages are whole sentences** grouped to about 150 words, never across a section heading;
+"References", "See also" and similar sections are skipped. A quote taken from one sentence is
+therefore always inside one passage.
+(g) **Failures stay local.** If a source can't be reached, the other source is still used; if one
+claim's evidence step fails, the error is kept with that claim and the others continue. Hitting
+the spending limit stops the whole run.
+(h) **Steps without a model (retrieve, bm25) are logged as trace steps** with `kind: "code"`,
+their inputs, outputs and time, so the trace shows every request made and every passage kept.
+
+**D35 — 25 Nov 2026 — Wikipedia's 2026 rate limits: contact details come from `.env`.**
+Since 2026 Wikimedia allows 10 requests a minute from a client whose User-Agent has no contact
+details and 200 a minute (at most 3 at once) from one that includes an email address or a URL.
+One question needs about 40–70 Wikipedia requests, so without contact details it takes minutes.
+SPEC §2.2 said "no personal email" in the User-Agent, so the contact is not hardcoded: the owner
+chooses what to send (for example a project email or a project page) and sets it as
+`WIKIPEDIA_CONTACT`. Without it, requests are paced at 9 a minute. Both APIs' `Retry-After` header
+is obeyed by all threads at once, and Semantic Scholar requests are spaced 1.2 s apart (its limit
+with a key is 1 a second). Responses are cached by URL, so a repeated question makes no requests.
+
+**D36 — 25 Nov 2026 — Evidence step, second version, after reading the first run.** The first run
+on the 10 sample questions (`20261125-0140`) showed five problems; each got one fix.
+(a) The search-query rule from D34(e) was applied too widely: "Humans use only 10% of their
+brains" was searched as "brain utilization brain activity" and missed Wikipedia's article on the
+myth. Queries now keep names, places, numbers and the thing measured, and leave out only the
+verdict; at most 5 words, because long queries returned unrelated articles.
+(b) Real quotes that don't support their label: a passage that only reports a belief ("Stukeley
+wrote that the wall may be discerned at the Moon") counted as support, and so did a related but
+different quantity (investment for employment, law degrees for all degrees). The support-check
+prompt now names these cases.
+(c) One article could fill the BM25 top 12 (10 of 12 from lists of air accidents). At most 4
+passages per article or paper now.
+(d) All 6 failed quotes were real sentences from the passage joined across a gap, not invented
+text. They still lose their label, because joining distant sentences can change what a source
+says, but the trace now records `quote_problem: stitched | not_found`, and only `not_found` counts
+as fabrication. The first run's 6/96 is therefore 0 invented, 6 stitched.
+(e) Semantic Scholar refused 7 of 59 requests at 1.2 s spacing and sends no Retry-After: now 1.5 s
+spacing and retries after 2, 4, 8, 16 s.
+Caveat for M4: the owner set's Part A claims come from the same 10 questions these prompts were
+revised on. The fixes are general rules, not topic-specific, but M4 reports owner-set results for
+Part A and Part B separately so any advantage shows.

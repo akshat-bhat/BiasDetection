@@ -11,7 +11,9 @@ first fetched in `retrieved_at`.
 
 Rate limits (both APIs answer HTTP 429 when they are exceeded; we wait as long as the server's
 Retry-After header says, for all threads at once):
-- Semantic Scholar allows 1 request per second with a key, so S2 requests are spaced 1.2 s apart.
+- Semantic Scholar allows 1 request per second with a key. At 1.2 s apart it still refused about
+  1 request in 9 (25 Nov run), and it sends no Retry-After, so S2 requests are spaced 1.5 s apart
+  and retried after 2, 4, 8, 16 s.
 - Wikipedia (rules new in 2026) allows 200 requests a minute and 3 at a time if the User-Agent
   contains contact details, but only 10 a minute without them. The contact (an email address or a
   URL) is the owner's choice and comes from WIKIPEDIA_CONTACT in .env; it is never hardcoded.
@@ -24,6 +26,7 @@ import random
 import re
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,6 +47,7 @@ PAGES_PER_QUERY = 3          # Wikipedia articles per query
 PAPERS_PER_QUERY = 3         # Semantic Scholar papers per query
 PASSAGE_WORDS = 150          # target passage length
 BM25_KEEP = 12               # passages passed on to the relevance step
+MAX_PER_ARTICLE = 4          # so one long article can't fill all 12 places
 MAX_ATTEMPTS = 5
 TIMEOUT_S = 30
 
@@ -51,7 +55,7 @@ TIMEOUT_S = 30
 SKIP_SECTIONS = {"see also", "references", "external links", "further reading", "notes",
                  "bibliography", "sources", "citations", "footnotes", "works cited"}
 
-S2_INTERVAL_S = 1.2
+S2_INTERVAL_S = 1.5
 WIKI_INTERVAL_S = {True: 60 / 180, False: 60 / 9}     # with / without contact (limit 200 / 10)
 WIKI_CONCURRENT = 3
 MAX_RETRY_AFTER_S = 60       # never wait longer than this for one retry
@@ -153,8 +157,10 @@ class Fetcher:
             except requests.RequestException as e:
                 last_problem = f"{type(e).__name__}: {e}"
             if attempt < MAX_ATTEMPTS:
-                # The server's Retry-After if it gave one, otherwise 1, 2, 4, 8 s plus jitter.
-                delay = retry_after if retry_after is not None else 2 ** (attempt - 1) + random.random()
+                # The server's Retry-After if it gave one, otherwise exponential backoff plus
+                # jitter: 1, 2, 4, 8 s for Wikipedia, 2, 4, 8, 16 s for Semantic Scholar.
+                base = 2 if is_s2 else 1
+                delay = retry_after if retry_after is not None else base * 2 ** (attempt - 1) + random.random()
                 pacer.back_off(min(delay, MAX_RETRY_AFTER_S))
         raise RetrievalError(f"{url} failed: {last_problem}")
 
@@ -311,12 +317,24 @@ def tokenize(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOPWORDS]
 
 
-def bm25_top(claim_text: str, passages: list[Passage], keep: int = BM25_KEEP) -> list[Passage]:
-    """Rank passages against the claim with BM25 and return the best `keep`, scores filled in."""
+def bm25_top(claim_text: str, passages: list[Passage], keep: int = BM25_KEEP,
+             per_article: int = MAX_PER_ARTICLE) -> list[Passage]:
+    """Rank passages against the claim with BM25 and return the best `keep`, scores filled in.
+
+    At most `per_article` passages come from the same article or paper: in the first run, a list
+    of air accidents filled 10 of 12 places for "Flying is more dangerous than driving".
+    """
     passages = [p for p in passages if tokenize(p.text)]
     if not passages:
         return []
     scores = BM25Okapi([tokenize(p.text) for p in passages]).get_scores(tokenize(claim_text))
     for passage, score in zip(passages, scores):
         passage.bm25_score = round(float(score), 4)
-    return sorted(passages, key=lambda p: p.bm25_score, reverse=True)[:keep]
+    top, per_url = [], Counter()
+    for passage in sorted(passages, key=lambda p: p.bm25_score, reverse=True):
+        if per_url[passage.url] < per_article:
+            top.append(passage)
+            per_url[passage.url] += 1
+        if len(top) == keep:
+            break
+    return top

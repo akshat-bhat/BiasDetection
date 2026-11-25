@@ -1,9 +1,9 @@
 """Streamlit app (SPEC §6). Run with:  .venv/Scripts/python -m streamlit run app.py
 
-Milestone 2 version: a question box and the first pipeline step only. It shows how the question is
-split into claims, which type each claim has, and what the question takes for granted. Evidence,
-verdicts and the full answer arrive in Milestones 3-5; password, session limit and feedback link in
-Milestone 6.
+Milestone 3 version: the question is split into claims (which type each claim has, what the
+question takes for granted), and every factual claim shows the sources found for it, with the
+quotes that support or contradict it. Verdicts, confidence and the full answer arrive in
+Milestones 4-5; password, session limit and feedback link in Milestone 6.
 
 The page only displays things. All logic lives in engine/, so it can be tested without a browser.
 """
@@ -17,7 +17,8 @@ from engine.llm import BudgetExceeded
 # What each claim type means and what later milestones will do with it.
 CLAIM_TYPES = {
     "factual": ("Factual", "blue", ":material/fact_check:",
-                "Evidence can settle it. Later: sources, a verdict and a confidence."),
+                "Evidence can settle it. Sources are shown below it; a verdict and a confidence "
+                "follow later."),
     "definitional": ("Definitional", "violet", ":material/menu_book:",
                      "Depends on what a word means. Later: the meaning chosen and the alternatives."),
     "value": ("Value", "orange", ":material/balance:",
@@ -30,12 +31,65 @@ ASSUMPTIONS = {
 }
 
 
+LABELS = {
+    "supports": ("Supports", "green", ":material/check:"),
+    "contradicts": ("Contradicts", "red", ":material/close:"),
+}
+
+
 @st.cache_resource
 def get_settings():
     return load_settings()
 
 
-def show_claim(claim: dict) -> None:
+def escape(text: str) -> str:
+    """Show source text literally: "$" would start a formula, "*" or "_" would change the font."""
+    for char in "\\`*_[]#<>|$":          # the backslash first, so added ones aren't doubled
+        text = text.replace(char, "\\" + char)
+    return text
+
+
+def source_line(passage: dict) -> str:
+    if passage["source"] == "wikipedia":
+        return f"[Wikipedia: {escape(passage['title'])}]({passage['url']})"
+    details = [str(passage["year"])] if passage.get("year") else []
+    if passage.get("citation_count") is not None:
+        details.append(f"{passage['citation_count']} citations")
+    extra = f" · {', '.join(details)}" if details else ""
+    return f"[Semantic Scholar: {escape(passage['title'])}]({passage['url']}){extra}"
+
+
+def show_evidence(evidence: dict) -> None:
+    """The sources for one factual claim: quotes that support or contradict it, then the rest."""
+    if evidence["error"]:
+        st.warning(f"The sources for this claim could not be searched.  \n`{evidence['error']}`",
+                   icon=":material/cloud_off:")
+        return
+    passages = {p["id"]: p for p in evidence["passages"]}
+    used = [lab for lab in evidence["labels"] if lab["label"] != "irrelevant"]
+    unused = [lab for lab in evidence["labels"] if lab["label"] == "irrelevant"]
+
+    if not used:
+        st.caption(":material/search_off: No passage found that supports or contradicts this claim.")
+    else:
+        st.caption(f"Source passages: {evidence['n_support']} support, {evidence['n_contradict']} "
+                   "contradict. Each quote was checked word for word against its source.")
+    for lab in used:
+        text, color, icon = LABELS[lab["label"]]
+        st.badge(text, color=color, icon=icon)
+        source = source_line(passages[lab["passage_id"]])
+        st.markdown(f"> {escape(lab['quote'])}  \n:small[{source}]")
+
+    if unused:
+        with st.expander(f"Also read, not used ({len(unused)})", icon=":material/visibility_off:"):
+            for lab in unused:
+                reason = ("The model's quote was not in the source, so its label was discarded."
+                          if lab["quote_failed"] else "Doesn't bear on the claim.")
+                st.markdown(f"- {source_line(passages[lab['passage_id']])}  \n  :small[{reason}]")
+    st.caption(f"Searched for: {', '.join(evidence['queries'])}")
+
+
+def show_claim(claim: dict, evidence: dict | None = None) -> None:
     label, color, icon, _ = CLAIM_TYPES[claim["type"]]
     with st.container(border=True):
         with st.container(horizontal=True):
@@ -46,12 +100,15 @@ def show_claim(claim: dict) -> None:
         st.markdown(claim["text"])
         if claim["depends_on"]:
             st.caption(f"Builds on {', '.join(claim['depends_on'])}")
+        if evidence is not None:
+            show_evidence(evidence)
 
 
 def show_result(trace: dict) -> None:
     """Render one finished run. `trace` is the trace as a plain dict."""
     decomposition = trace["final_answer"]["decomposition"]
     claims = decomposition["claims"]
+    evidence = {e["claim_id"]: e for e in trace["final_answer"].get("evidence", [])}
 
     if not claims:
         st.info("This doesn't look like a question about the world, so there is nothing to check. "
@@ -67,7 +124,7 @@ def show_result(trace: dict) -> None:
 
         st.subheader(f"The answer depends on {len(claims)} claim{'s' if len(claims) != 1 else ''}")
         for claim in claims:
-            show_claim(claim)
+            show_claim(claim, evidence.get(claim["id"]))
 
         if decomposition["dropped"]:
             with st.expander(f"Claims considered but left out ({len(decomposition['dropped'])})",
@@ -93,17 +150,16 @@ st.set_page_config(page_title="Transparent Answer Engine", page_icon=":material/
 
 st.title("Transparent Answer Engine")
 st.markdown("Ask a question. Instead of answering straight away, the engine first shows **what the "
-            "answer depends on**: the separate claims behind it, and anything your question takes "
-            "for granted.")
-st.caption("Preview: this is the first step only. Sources, verdicts and the full answer are still "
-           "being built.")
+            "answer depends on**: the separate claims behind it, anything your question takes for "
+            "granted, and what Wikipedia and research papers say about each factual claim.")
+st.caption("Preview: verdicts, confidence and the full answer are still being built.")
 
 with st.form("ask", border=False):
     question = st.text_area(
         "Your question", key="question", max_chars=pipeline.MAX_QUESTION_CHARS, height=100,
         placeholder="For example: Why are electric cars worse for the environment than petrol cars?")
-    submitted = st.form_submit_button("Split into claims", type="primary",
-                                      icon=":material/call_split:")
+    submitted = st.form_submit_button("Check the claims", type="primary",
+                                      icon=":material/fact_check:")
 st.caption("Your question is sent to OpenAI and stored in a log so answers can be checked later. "
            "Don't enter anything personal.")
 
@@ -113,6 +169,9 @@ if submitted:
     else:
         st.session_state.pop("result", None)
         status = st.status("Working on it", expanded=True)
+        if not get_settings().wikipedia_contact:
+            status.write("WIKIPEDIA_CONTACT is not set in .env, so Wikipedia allows only 10 "
+                         "requests a minute. This will take several minutes.")
         try:
             trace = pipeline.run_pipeline(question, get_settings(), on_step=status.write)
             status.update(label="Done", state="complete", expanded=False)

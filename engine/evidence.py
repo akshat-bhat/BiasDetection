@@ -9,12 +9,16 @@
     verify quote  (code)         the quote must appear verbatim in the passage; if it doesn't,
                                  the label becomes "irrelevant" and the event counts as quote_failed
 
-The quote_failed rate is the fabrication rate (how often the model invents a quote). It does not
-show whether a real quote actually supports its label; that needs a person (owner spot check, M7).
+A failed quote is either "stitched" (real sentences that are not next to each other, joined) or
+"not_found" (at least one sentence is not in the passage). Both lose their label, because joining
+distant sentences can change what a source says. Only "not_found" is fabrication; its rate is the
+fabrication rate. Neither shows whether a real quote actually supports its label; that needs a
+person (owner spot check, M7).
 
 The verdict, confidence signals and contestedness come in Milestone 4.
 """
 
+import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -112,9 +116,12 @@ def check_support(claim: Claim, passage: Passage, llm: LLM) -> SupportLabel:
     model_label, quote = result.parsed["label"], result.parsed["quote"].strip()
     verified = bool(quote) and quote_in_passage(quote, passage.text)
     failed = model_label != "irrelevant" and not verified
+    problem = None
+    if failed:
+        problem = "stitched" if quote and all_sentences_in_passage(quote, passage.text) else "not_found"
     return SupportLabel(passage_id=passage.id, claim_id=claim.id, model_label=model_label,
                         label="irrelevant" if failed else model_label, quote=quote,
-                        quote_verified=verified, quote_failed=failed)
+                        quote_verified=verified, quote_failed=failed, quote_problem=problem)
 
 
 # --- Quote verification -------------------------------------------------------------------------
@@ -136,6 +143,12 @@ def quote_in_passage(quote: str, passage: str) -> bool:
     Quote marks the model put around the whole quote are ignored."""
     q = normalize_for_match(quote).strip('"\' ')
     return bool(q) and q in normalize_for_match(passage)
+
+
+def all_sentences_in_passage(quote: str, passage: str) -> bool:
+    """True if every sentence of the quote is in the passage, even if not next to each other."""
+    sentences = re.split(r"(?<=[.!?])\s+", normalize_for_match(quote))
+    return all(quote_in_passage(s, passage) for s in sentences if s)
 
 
 def source_name(passage: Passage) -> str:

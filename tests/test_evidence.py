@@ -80,6 +80,18 @@ def test_a_label_with_an_invented_quote_becomes_irrelevant_and_is_counted(settin
     assert label.quote_failed and not label.quote_verified
 
 
+def test_an_invented_quote_is_not_found_but_joined_real_sentences_are_stitched(settings):
+    text = "First sentence here. A middle sentence. Last sentence here."
+    invented = make_llm(settings, as_json({"quote": "First sentence here. Made up.",
+                                           "label": "supports"}))
+    stitched = make_llm(settings, as_json({"quote": "First sentence here. Last sentence here.",
+                                           "label": "supports"}))
+    a = check_support(CLAIM, passage(text=text), invented)
+    b = check_support(CLAIM, passage(text=text), stitched)
+    assert a.quote_problem == "not_found" and b.quote_problem == "stitched"
+    assert a.label == b.label == "irrelevant"          # both lose their label
+
+
 def test_irrelevant_without_a_quote_is_not_a_failure(settings):
     llm = make_llm(settings, as_json({"quote": "", "label": "irrelevant"}))
     label = check_support(CLAIM, passage(), llm)

@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33, M3: D34–D35).
 
 ## 1. Goal
 
@@ -79,15 +79,24 @@ each claim whether the original question takes it as true, as false, or leaves i
 - Semantic Scholar: Graph API `/paper/search` with `fields=title,abstract,year,url,citationCount`,
   top 3 papers, abstract as one passage. Use `S2_API_KEY` from `.env` if set; without a key,
   requests share a public rate-limit pool and HTTP 429 will be frequent.
-- Set a descriptive `User-Agent` (project name, no personal email). Cache every response to
-  `data/cache/` keyed by URL so evals are cheap and reproducible. Exponential backoff on 429.
+- Set a descriptive `User-Agent` with the project name. Wikipedia allows 10 requests a minute
+  without contact details and 200 with them, so the contact (an email address or URL of the
+  owner's choice) comes from `WIKIPEDIA_CONTACT` in `.env` and is never hardcoded (D35). Cache
+  every response to `data/cache/` keyed by URL so evals are cheap and reproducible. On 429, obey
+  `Retry-After` (all threads wait), otherwise exponential backoff.
+- Queries name the topic, not the claim's conclusion, so they find evidence on both sides (D34).
+- Passages are whole sentences grouped to ~150 words within one section; reference sections are
+  skipped.
 - **BM25 prefilter** (`rank_bm25`) ranks all passages against the claim text; keep the top 12.
-  The cheap model then scores relevance 0–3 and the top 6 are kept.
+  The cheap model then scores relevance 0–3 for all 12 in one call, and the top 6 with a score of
+  at least 1 are kept (D34).
 
 ### 2.3 Support check + quote verification
-For each kept passage the cheap model returns `{label, quote}`. The quote must be a verbatim
-substring of the passage (after whitespace normalisation). If it isn't, the label is changed to
-`irrelevant` and the event is logged as `quote_failed`.
+For each kept passage the cheap model returns `{quote, label}`, quote first. The quote must be a
+verbatim substring of the passage, ignoring whitespace, look-alike characters (curly vs straight
+quotes, dash types, NFKC) and quote marks around the whole quote; case and wording must match and
+"..." joins are rejected (D34). If it isn't, the label is changed to `irrelevant` and the event is
+logged as `quote_failed`; the model's own label is kept as `model_label`.
 
 The `quote_failed` rate is reported as the **fabrication rate**. It shows how often the model
 invents a quote. It does not show whether a real quote actually supports the label; that would
@@ -168,8 +177,11 @@ Claim:          id, text, type: factual|definitional|value,
 Decomposition:  neutral_question, claims: list[Claim], dropped: list[{text, type, reason}],
                 warnings: list[str]
 Passage:        id, source: wikipedia|semantic_scholar, title, url, text, retrieved_at,
-                bm25_score, relevance: int | None
-SupportLabel:   passage_id, claim_id, label, quote, quote_verified: bool
+                year | None, citation_count | None, bm25_score, relevance: int | None
+SupportLabel:   passage_id, claim_id, model_label, label, quote, quote_verified: bool,
+                quote_failed: bool
+ClaimEvidence:  claim_id, queries, passages (BM25 top 12), labels, error | None,
+                n_support, n_contradict, n_quote_failed
 Signals:        n_support, n_contradict, n_sources_distinct, consistency, p_true_logprob | None,
                 verbal_confidence
 Contestedness:  label: broad_consensus|contested_experts|contested_public, rationale,
@@ -180,8 +192,8 @@ FactualResult:  claim_id, verdict: supported|contradicted|mixed|insufficient,
 CriticReport:   issues: list[{type, text}], edit_distance, changed_verdicts: list[claim_id]
 Trace:          answer_id, created_at, question, system: baseline|prompted|engine, models,
                 prompt_versions (hash of each prompt file),
-                steps: list[{name, input, output, model, reasoning_effort, service_tier,
-                             tokens_in, tokens_out, tokens_reasoning, usd, ms}],
+                steps: list[{name, kind: model|code, input, output, model, reasoning_effort,
+                             service_tier, tokens_in, tokens_out, tokens_reasoning, usd, ms}],
                 final_answer, total_usd, total_ms
 ```
 

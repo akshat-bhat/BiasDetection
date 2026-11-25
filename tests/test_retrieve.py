@@ -145,6 +145,15 @@ def test_bm25_puts_the_matching_passage_first_and_keeps_k():
     assert top[0].bm25_score > top[1].bm25_score
 
 
+def test_one_article_cannot_fill_every_place():
+    long_article = [Passage(id=f"a{i}", source="wikipedia", title="List", url="list",
+                            text=f"Caffeine blood pressure entry {i}.",
+                            retrieved_at="2026-11-25T00:00:00Z") for i in range(10)]
+    other = passage(99, "Caffeine raises blood pressure a little.")
+    top = bm25_top("Caffeine raises blood pressure.", long_article + [other], keep=12, per_article=4)
+    assert sum(1 for p in top if p.url == "list") == 4 and other in top
+
+
 def test_bm25_with_nothing_to_rank_returns_nothing():
     assert bm25_top("anything", []) == []
     assert bm25_top("anything", [passage(1, "the of and")]) == []   # only stopwords

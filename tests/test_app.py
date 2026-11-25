@@ -76,6 +76,48 @@ def test_loaded_question_shows_neutral_version_claims_and_dropped():
     assert at.json[0].value                       # the full trace is available
 
 
+def test_factual_claims_show_verified_quotes_sources_and_what_was_not_used():
+    claims = [
+        {"id": "c1", "text": "Caffeine raises blood pressure.", "type": "factual",
+         "question_assumes": "open", "depends_on": []},
+        {"id": "c2", "text": "Coffee costs $3 per cup.", "type": "factual",
+         "question_assumes": "open", "depends_on": []},
+    ]
+    passage = {"id": "wp-1", "source": "wikipedia", "title": "Caffeine",
+               "url": "https://en.wikipedia.org/wiki/Caffeine", "text": "...", "year": None,
+               "citation_count": None, "bm25_score": 3.2, "relevance": 3,
+               "retrieved_at": "2026-11-25T00:00:00Z"}
+    paper = {**passage, "id": "s2-1", "source": "semantic_scholar", "title": "A trial",
+             "url": "https://www.semanticscholar.org/paper/x", "year": 2019, "citation_count": 42}
+    label = {"passage_id": "wp-1", "claim_id": "c1", "model_label": "supports",
+             "label": "supports", "quote": "Caffeine raises blood pressure by $5 mmHg.",
+             "quote_verified": True, "quote_failed": False}
+    failed = {**label, "passage_id": "s2-1", "label": "irrelevant", "quote": "Invented.",
+              "quote_verified": False, "quote_failed": True}
+    evidence = [
+        {"claim_id": "c1", "queries": ["caffeine blood pressure"], "passages": [passage, paper],
+         "labels": [label, failed], "error": None, "n_support": 1, "n_contradict": 0,
+         "n_quote_failed": 1},
+        {"claim_id": "c2", "queries": [], "passages": [], "labels": [],
+         "error": "RetrievalError: HTTP 429", "n_support": 0, "n_contradict": 0,
+         "n_quote_failed": 0},
+    ]
+    trace = fake_trace("Is coffee bad for you?", claims)
+    trace.final_answer["evidence"] = evidence
+    with patch("engine.pipeline.run_pipeline", return_value=trace):
+        at = ask(AppTest.from_file(APP).run(), "Is coffee bad for you?")
+
+    assert not at.exception
+    text = all_text(at)
+    assert "Source passages: 1 support, 0 contradict" in text
+    assert "Caffeine raises blood pressure by \\$5 mmHg." in text      # "$" shown, not a formula
+    assert "[Wikipedia: Caffeine](https://en.wikipedia.org/wiki/Caffeine)" in text
+    assert "Semantic Scholar: A trial" in text and "2019, 42 citations" in text
+    assert "quote was not in the source" in text
+    assert at.expander[0].label == "Also read, not used (1)"
+    assert "could not be searched" in at.warning[0].value and "HTTP 429" in at.warning[0].value
+
+
 def test_text_that_is_not_a_question_gets_a_friendly_message():
     with patch("engine.pipeline.run_pipeline", return_value=fake_trace("hello", [])):
         at = ask(AppTest.from_file(APP).run(), "hello")

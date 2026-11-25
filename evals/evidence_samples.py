@@ -10,8 +10,10 @@ Output, in a new folder data/eval_runs/<YYYYMMDD-HHMM>_evidence_<dataset>/:
     summary.json    fabrication rate, how many claims found usable evidence, sources, cost, time
     review.md       every factual claim with its queries, labels and verified quotes
 
-Fabrication rate = quotes that are not in their passage / all "supports" or "contradicts" labels
-the model gave. It does not say whether real quotes support their labels; that needs a person.
+Fabrication rate = quotes with a sentence that is not in their passage / all "supports" or
+"contradicts" labels the model gave. "Stitched" quotes (real sentences from different places in the
+passage, joined) also lose their label but are counted separately. Neither says whether real quotes
+support their labels; that needs a person.
 """
 
 import argparse
@@ -38,6 +40,7 @@ def summarise(rows: list[dict]) -> dict:
     labels = [lab for e in evidence for lab in e["labels"]]
     claimed = [lab for lab in labels if lab["model_label"] != "irrelevant"]
     failed = [lab for lab in labels if lab["quote_failed"]]
+    invented = [lab for lab in failed if lab.get("quote_problem") != "stitched"]
     usable = [e for e in evidence if e["n_support"] + e["n_contradict"] > 0]
     passages = [p for e in evidence for p in e["passages"]]
     requests = [req for r in ok for step in r["retrieve_steps"] for req in step["requests"]]
@@ -55,8 +58,9 @@ def summarise(rows: list[dict]) -> dict:
             1 - len(usable) / len(evidence) if evidence else None,
         "labels": dict(Counter(lab["label"] for lab in labels)),
         "model_labels": dict(Counter(lab["model_label"] for lab in labels)),
-        "fabrication": {"quotes_claimed": len(claimed), "quotes_not_found": len(failed),
-                        "rate": len(failed) / len(claimed) if claimed else None},
+        "fabrication": {"quotes_claimed": len(claimed), "quotes_failed": len(failed),
+                        "stitched": len(failed) - len(invented), "not_found": len(invented),
+                        "rate": len(invented) / len(claimed) if claimed else None},
         "passages_by_source": dict(Counter(p["source"] for p in passages)),
         "labelled_passages_by_source": dict(Counter(
             p["source"] for e in evidence for p in e["passages"]
@@ -100,7 +104,8 @@ def review_markdown(rows: list[dict], title: str) -> str:
             for lab in e["labels"]:
                 p = passages[lab["passage_id"]]
                 source = "Wikipedia" if p["source"] == "wikipedia" else "Semantic Scholar"
-                tag = "NOT FOUND, label discarded" if lab["quote_failed"] else lab["label"]
+                tag = (f"QUOTE {(lab.get('quote_problem') or 'not_found').upper()}, label discarded"
+                       if lab["quote_failed"] else lab["label"])
                 lines.append(f"- **{tag}** (model: {lab['model_label']}, relevance "
                              f"{p['relevance']}) [{source}: {p['title']}]({p['url']})")
                 if lab["quote"]:
@@ -174,7 +179,8 @@ def main():
 
     fab = summary["fabrication"]
     print(f"\nDone. Cost: ${summary['cost']['total_usd']:.3f}. Failed: {summary['n_failed']}. "
-          f"Fabrication: {fab['quotes_not_found']}/{fab['quotes_claimed']}. Claims without usable "
+          f"Quotes failed: {fab['quotes_failed']}/{fab['quotes_claimed']} ({fab['stitched']} "
+          f"stitched, {fab['not_found']} not found). Claims without usable "
           f"evidence: {summary['share_claims_without_usable_evidence']:.0%}.")
     print(f"Read: {run_dir / 'review.md'}")
 
