@@ -6,7 +6,15 @@ import httpx2 as httpx  # the HTTP library the openai SDK uses
 import openai
 import pytest
 
+from engine import retrieve
 from engine.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limiters(monkeypatch):
+    """Each test starts with fresh rate limiters, so a back-off in one test can't leak into the next."""
+    monkeypatch.setattr(retrieve, "_s2_pacer", retrieve.Pacer())
+    monkeypatch.setattr(retrieve, "_wiki_pacer", retrieve.Pacer())
 
 
 @pytest.fixture
@@ -49,3 +57,49 @@ class FakeClient:
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
+
+
+# --- Fake HTTP for retrieval tests --------------------------------------------------------------
+
+ARTICLE = """Coffee is a beverage brewed from roasted coffee beans. It is one of the most popular drinks in the world.
+
+== Health effects ==
+Caffeine raises blood pressure for a few hours after drinking. Habitual drinkers develop a partial tolerance to this effect.
+
+== References ==
+Smith, J. (2020). A citation that is not content."""
+
+
+class FakeHTTP:
+    """Stands in for requests.get. Answers Wikipedia search, Wikipedia extracts and Semantic
+    Scholar search from canned data, and records every request.
+
+    status: one HTTP status for every call, or a list used up one call at a time.
+    """
+
+    def __init__(self, articles=None, papers=None, status=200, retry_after=None):
+        self.articles = {"Coffee": ARTICLE} if articles is None else articles
+        self.papers = papers if papers is not None else [
+            {"paperId": "abc", "title": "Caffeine and blood pressure", "year": 2019,
+             "citationCount": 42, "url": "https://www.semanticscholar.org/paper/abc",
+             "abstract": "In a trial of 100 adults, caffeine raised systolic blood pressure by "
+                         "4 mmHg."},
+            {"paperId": "def", "title": "A paper without an abstract", "abstract": None}]
+        self.status = status
+        self.retry_after = retry_after
+        self.calls = []
+
+    def __call__(self, url, params, headers, timeout):
+        self.calls.append({"url": url, "params": params, "headers": headers})
+        status = self.status.pop(0) if isinstance(self.status, list) else self.status
+        if url.startswith("https://api.semanticscholar.org"):
+            data = {"data": self.papers}
+        elif params.get("list") == "search":
+            data = {"query": {"search": [{"title": t} for t in self.articles]}}
+        elif "titles" in params:
+            title = params["titles"]
+            data = {"query": {"pages": [{"title": title, "extract": self.articles[title]}]}}
+        else:
+            data = {}
+        headers = {"Retry-After": self.retry_after} if self.retry_after and status != 200 else {}
+        return SimpleNamespace(status_code=status, json=lambda: data, headers=headers)

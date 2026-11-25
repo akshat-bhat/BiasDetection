@@ -48,6 +48,12 @@ class TraceRecorder:
             self.trace.steps.append(step)
             self.trace.total_usd += step.usd
 
+    def add_code_step(self, name: str, input, output, ms: int, error: str | None = None) -> None:
+        """Log a step that runs code instead of a model (retrieval, BM25), so it is in the trace
+        like everything else ("if a step isn't logged, it isn't done")."""
+        self.add_step(TraceStep(name=name, kind="code", input=input, output=output, ms=ms,
+                                error=error))
+
     def finish(self, final_answer) -> Trace:
         """Write the trace to disk. Call this even when the run failed, with the error as answer."""
         with self._lock:

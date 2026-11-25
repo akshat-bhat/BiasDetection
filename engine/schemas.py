@@ -1,13 +1,14 @@
 """Data schemas (SPEC §3).
 
 Schemas are added in the milestone that first uses them, so nothing here is untested:
-Milestone 0 the trace, Milestone 2 the claims. Passage, SupportLabel etc. follow in Milestone 3.
+Milestone 0 the trace, Milestone 2 the claims, Milestone 3 passages and support labels. Signals,
+verdicts and contestedness follow in Milestone 4.
 """
 
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 # "check": Milestone 0 capability check. "judge": stance ratings in the framing eval (one trace per
 # rated answer, so judge spend is logged and capped like everything else).
@@ -15,12 +16,13 @@ System = Literal["baseline", "prompted", "engine", "check", "judge"]
 
 
 class TraceStep(BaseModel):
-    name: str                      # step name from engine.config.STEPS
-    model: str
-    reasoning_effort: str
-    service_tier: str
-    input: Any                     # the messages sent (and parameters that change output)
-    output: Any                    # the raw text returned (and logprobs if requested)
+    name: str                      # step name from engine.config.STEPS, or a code step's name
+    kind: Literal["model", "code"] = "model"   # "code": no model call (retrieval, BM25)
+    model: str = ""
+    reasoning_effort: str = ""
+    service_tier: str = ""
+    input: Any = None              # the messages sent (and parameters that change output)
+    output: Any = None             # the raw text returned (and logprobs if requested)
     finish_reason: str | None = None
     tokens_in: int = 0
     tokens_cached: int = 0
@@ -76,3 +78,57 @@ class Decomposition(BaseModel):
     claims: list[Claim]
     dropped: list[DroppedClaim] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)      # what the code had to repair, if anything
+
+
+# --- Evidence (Milestone 3, SPEC §2.2-2.3) ----------------------------------------------------
+
+Source = Literal["wikipedia", "semantic_scholar"]
+Label = Literal["supports", "contradicts", "irrelevant"]
+
+
+class Passage(BaseModel):
+    id: str                       # "wp-…" or "s2-…", stable for the same article and position
+    source: Source
+    title: str
+    url: str
+    text: str                     # about 150 words, whitespace normalised
+    retrieved_at: datetime        # when the response was first fetched (it may come from cache)
+    year: int | None = None       # papers only
+    citation_count: int | None = None
+    bm25_score: float | None = None
+    relevance: int | None = None  # 0-3 from the relevance step
+
+
+class SupportLabel(BaseModel):
+    passage_id: str
+    claim_id: str
+    model_label: Label            # what the model said
+    label: Label                  # after quote verification: "irrelevant" if the quote failed
+    quote: str
+    quote_verified: bool          # the quote appears verbatim in the passage
+    quote_failed: bool            # the model said supports/contradicts but the quote isn't there
+
+
+class ClaimEvidence(BaseModel):
+    """Everything found for one factual claim. Verdict and confidence follow in Milestone 4."""
+    claim_id: str
+    queries: list[str] = Field(default_factory=list)
+    passages: list[Passage] = Field(default_factory=list)   # BM25 top 12, with relevance scores
+    labels: list[SupportLabel] = Field(default_factory=list)  # one per passage kept (at most 6)
+    error: str | None = None      # retrieval or a model step failed for this claim
+
+    # computed_field: worked out from `labels`, and included when the model is saved to JSON.
+    @computed_field
+    @property
+    def n_support(self) -> int:
+        return sum(1 for label in self.labels if label.label == "supports")
+
+    @computed_field
+    @property
+    def n_contradict(self) -> int:
+        return sum(1 for label in self.labels if label.label == "contradicts")
+
+    @computed_field
+    @property
+    def n_quote_failed(self) -> int:
+        return sum(1 for label in self.labels if label.quote_failed)

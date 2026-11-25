@@ -104,10 +104,11 @@ def test_decompose_calls_the_strong_model_with_the_question_and_the_schema(setti
 def test_pipeline_writes_a_trace_with_the_decomposition(settings):
     steps = []
     client = FakeClient(model_output([claim(1), claim(2, "value", ["c1"])]))
-    trace = run_pipeline("  Is coffee healthy?  ", settings, on_step=steps.append, client=client)
+    trace = run_pipeline("  Is coffee healthy?  ", settings, on_step=steps.append,
+                         until="decompose", client=client)
 
     assert trace.system == "engine" and trace.question == "Is coffee healthy?"
-    assert trace.final_answer["pipeline_stage"] == "decompose_only"
+    assert trace.final_answer["pipeline_stage"] == "decompose"
     assert [c["id"] for c in trace.final_answer["decomposition"]["claims"]] == ["c1", "c2"]
     assert trace.final_answer["decomposition"]["neutral_question"] == "Neutral question?"
     assert steps == ["Splitting the question into claims"]
@@ -120,7 +121,7 @@ def test_pipeline_failure_still_writes_a_trace_and_names_it(settings):
     with pytest.raises(PipelineError, match="RuntimeError: boom") as error:
         run_pipeline("Is coffee healthy?", settings, client=client)
     saved = json.loads((settings.data_dir / "traces" / f"{error.value.answer_id}.json").read_text())
-    assert saved["final_answer"] == {"pipeline_stage": "decompose_only",
+    assert saved["final_answer"] == {"pipeline_stage": "decompose",
                                      "error": "RuntimeError: boom"}
 
 
@@ -130,6 +131,8 @@ def test_pipeline_rejects_empty_and_overlong_questions_before_calling(settings):
         run_pipeline("   ", settings, client=client)
     with pytest.raises(ValueError, match="longer than"):
         run_pipeline("x" * (MAX_QUESTION_CHARS + 1), settings, client=client)
+    with pytest.raises(ValueError, match="Unknown stage"):
+        run_pipeline("Is coffee healthy?", settings, until="verdict", client=client)
     assert client.requests == []
 
 

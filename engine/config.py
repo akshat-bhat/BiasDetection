@@ -51,6 +51,8 @@ class Settings:
     eval_service_tier: str
     max_concurrency: int
     data_dir: Path
+    s2_api_key: str = ""          # optional; without it Semantic Scholar rate-limits much harder
+    wikipedia_contact: str = ""   # email or URL for the User-Agent; without it Wikipedia is slow
 
     def model_for(self, role: str) -> str:
         return {"strong": self.model_strong, "cheap": self.model_cheap, "judge": self.judge_model}[role]
@@ -76,4 +78,6 @@ def load_settings(data_dir: Path | None = None) -> Settings:
         eval_service_tier=os.getenv("EVAL_SERVICE_TIER", "flex").strip() or "flex",
         max_concurrency=int(os.getenv("MAX_CONCURRENCY", "8")),
         data_dir=data_dir or PROJECT_ROOT / "data",
+        s2_api_key=os.getenv("S2_API_KEY", "").strip(),
+        wikipedia_contact=os.getenv("WIKIPEDIA_CONTACT", "").strip(),
     )

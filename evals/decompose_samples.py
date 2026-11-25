@@ -144,7 +144,7 @@ def main() -> None:
 
     def decompose_one(row: dict) -> None:
         try:
-            trace = run_pipeline(row["question"], settings, service_tier=tier)
+            trace = run_pipeline(row["question"], settings, service_tier=tier, until="decompose")
             row.update(answer_id=trace.answer_id, usd=trace.total_usd, ms=trace.total_ms,
                        **trace.final_answer["decomposition"])
         except Exception as e:
