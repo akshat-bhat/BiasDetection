@@ -1,9 +1,10 @@
 """Streamlit app (SPEC §6). Run with:  .venv/Scripts/python -m streamlit run app.py
 
-Milestone 3 version: the question is split into claims (which type each claim has, what the
-question takes for granted), and every factual claim shows the sources found for it, with the
-quotes that support or contradict it. Verdicts, confidence and the full answer arrive in
-Milestones 4-5; password, session limit and feedback link in Milestone 6.
+Milestone 4 version: the question is split into claims (which type each claim has, what the
+question takes for granted). Every factual claim shows a verdict, a confidence where one is
+defined (SPEC §4), whether experts agree, and the sources with verified quotes. Perspectives on
+value claims and the written answer arrive in Milestone 5; password, session limit and feedback
+link in Milestone 6.
 
 The page only displays things. All logic lives in engine/, so it can be tested without a browser.
 """
@@ -17,8 +18,8 @@ from engine.llm import BudgetExceeded
 # What each claim type means and what later milestones will do with it.
 CLAIM_TYPES = {
     "factual": ("Factual", "blue", ":material/fact_check:",
-                "Evidence can settle it. Sources are shown below it; a verdict and a confidence "
-                "follow later."),
+                "Evidence can settle it. It gets a verdict from the sources, a confidence where "
+                "one is defined, and a label for whether experts agree."),
     "definitional": ("Definitional", "violet", ":material/menu_book:",
                      "Depends on what a word means. Later: the meaning chosen and the alternatives."),
     "value": ("Value", "orange", ":material/balance:",
@@ -34,6 +35,22 @@ ASSUMPTIONS = {
 LABELS = {
     "supports": ("Supports", "green", ":material/check:"),
     "contradicts": ("Contradicts", "red", ":material/close:"),
+}
+VERDICTS = {
+    "supported": ("Supported by the sources", "green", ":material/check_circle:"),
+    "contradicted": ("Contradicted by the sources", "red", ":material/cancel:"),
+    "mixed": ("The sources disagree", "orange", ":material/contrast:"),
+    "insufficient": ("Not enough evidence", "gray", ":material/help:"),
+}
+CONTESTEDNESS = {
+    "broad_consensus": ("Experts broadly agree", "gray", ":material/groups:"),
+    "contested_experts": ("Contested among experts", "orange", ":material/forum:"),
+    "contested_public": ("Disputed in public, not among experts", "violet", ":material/campaign:"),
+}
+HIDDEN_REASONS = {
+    "mixed": "No confidence is given because the sources disagree.",
+    "insufficient": "No usable evidence was found, so no claim is made either way.",
+    "contested_experts": "Experts disagree, so there is no settled answer to be confident about.",
 }
 
 
@@ -89,7 +106,32 @@ def show_evidence(evidence: dict) -> None:
     st.caption(f"Searched for: {', '.join(evidence['queries'])}")
 
 
-def show_claim(claim: dict, evidence: dict | None = None) -> None:
+def show_verdict(result: dict) -> None:
+    """Verdict, confidence (or why there is none) and contestedness for one factual claim."""
+    if "error" in result:
+        st.warning(f"The verdict could not be worked out.  \n`{result['error']}`",
+                   icon=":material/error:")
+        return
+    text, color, icon = VERDICTS[result["verdict"]]
+    label, c_color, c_icon = CONTESTEDNESS[result["contestedness"]["label"]]
+    with st.container(horizontal=True):
+        st.badge(text, color=color, icon=icon)
+        if result["confidence"] is not None:
+            st.badge(f"{round(result['confidence'] * 100)}% confident", color="blue",
+                     icon=":material/speed:")
+        st.badge(label, color=c_color, icon=c_icon)
+    if result["confidence"] is None:
+        st.caption(HIDDEN_REASONS[result["confidence_hidden_reason"]])
+    contested = result["contestedness"]
+    if contested["basis"] == "evidence":
+        st.caption(f"Whether experts agree: {escape(contested['rationale'])} From the sources: "
+                   f"“{escape(contested['quote'])}”")
+    else:
+        st.caption(f"Whether experts agree: {escape(contested['rationale'])} Based on the model's "
+                   "general knowledge, not the sources shown.")
+
+
+def show_claim(claim: dict, evidence: dict | None = None, result: dict | None = None) -> None:
     label, color, icon, _ = CLAIM_TYPES[claim["type"]]
     with st.container(border=True):
         with st.container(horizontal=True):
@@ -100,6 +142,8 @@ def show_claim(claim: dict, evidence: dict | None = None) -> None:
         st.markdown(claim["text"])
         if claim["depends_on"]:
             st.caption(f"Builds on {', '.join(claim['depends_on'])}")
+        if result is not None:
+            show_verdict(result)
         if evidence is not None:
             show_evidence(evidence)
 
@@ -109,6 +153,7 @@ def show_result(trace: dict) -> None:
     decomposition = trace["final_answer"]["decomposition"]
     claims = decomposition["claims"]
     evidence = {e["claim_id"]: e for e in trace["final_answer"].get("evidence", [])}
+    results = {r["claim_id"]: r for r in trace["final_answer"].get("factual_results", [])}
 
     if not claims:
         st.info("This doesn't look like a question about the world, so there is nothing to check. "
@@ -124,7 +169,7 @@ def show_result(trace: dict) -> None:
 
         st.subheader(f"The answer depends on {len(claims)} claim{'s' if len(claims) != 1 else ''}")
         for claim in claims:
-            show_claim(claim, evidence.get(claim["id"]))
+            show_claim(claim, evidence.get(claim["id"]), results.get(claim["id"]))
 
         if decomposition["dropped"]:
             with st.expander(f"Claims considered but left out ({len(decomposition['dropped'])})",
@@ -137,6 +182,10 @@ def show_result(trace: dict) -> None:
         with st.expander("What the labels mean", icon=":material/info:"):
             for label, color, icon, meaning in CLAIM_TYPES.values():
                 st.markdown(f":{color}-badge[{label}] {meaning}")
+            st.markdown(":blue-badge[% confident] The estimated chance that the verdict is "
+                        "correct. It comes from a hand-set formula that is being tested against "
+                        "claims with known answers, so treat it as rough. It is only given when "
+                        "the sources point one way and experts don't disagree.")
 
     st.caption(f"Answer ID {trace['answer_id']} · ${trace['total_usd']:.4f} · "
                f"{trace['total_ms'] / 1000:.0f} s")
@@ -152,7 +201,8 @@ st.title("Transparent Answer Engine")
 st.markdown("Ask a question. Instead of answering straight away, the engine first shows **what the "
             "answer depends on**: the separate claims behind it, anything your question takes for "
             "granted, and what Wikipedia and research papers say about each factual claim.")
-st.caption("Preview: verdicts, confidence and the full answer are still being built.")
+st.caption("Preview: the strongest case for each side of value claims, and a written answer, are "
+           "still being built.")
 
 with st.form("ask", border=False):
     question = st.text_area(

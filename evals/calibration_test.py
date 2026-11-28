@@ -142,10 +142,11 @@ def plot_reliability(summary: dict, run_dir: Path, filename: str = "reliability.
                 ax.plot(xs, ys, color=blue, linewidth=2, marker="o", markersize=7,
                         markeredgecolor="white", markeredgewidth=2, zorder=3)
                 for x, y, b in zip(xs, ys, cal["bins"]):
-                    ax.annotate(f"n={b['n']}", (x, y), textcoords="offset points", xytext=(4, -12),
-                                fontsize=7, color=ink2)
+                    if b["n"] >= 5:      # small bins stay unlabelled so the labels don't collide
+                        ax.annotate(f"n={b['n']}", (x, y), textcoords="offset points",
+                                    xytext=(4, -12), fontsize=7, color=ink2)
             ece = cal["ece"]["value"]
-            ax.set_title(f"{name} · {method}\nECE {ece:.2f}" if ece is not None else
+            ax.set_title(f"{name} · {method}\nECE {ece:.2f}, n={cal['n']}" if ece is not None else
                          f"{name} · {method}\nno shown %", fontsize=9, color=ink)
             ax.set_xlim(0, 1.02)
             ax.set_ylim(0, 1.05)
@@ -159,11 +160,47 @@ def plot_reliability(summary: dict, run_dir: Path, filename: str = "reliability.
                 ax.set_xlabel("confidence (mean per bin)", fontsize=8, color=ink2)
             if j == 0:
                 ax.set_ylabel("share correct", fontsize=8, color=ink2)
-    fig.suptitle("Reliability on claims where a % is shown (dashed = perfectly calibrated)",
+    fig.suptitle("Reliability on claims where a % is shown. Dashed = perfectly calibrated; "
+                 "bins under 5 claims unlabelled (all counts in the summary).",
                  fontsize=10, color=ink)
     fig.tight_layout()
     fig.savefig(run_dir / filename, dpi=150)
     plt.close(fig)
+
+
+INPUT_FIELDS = ("id", "claim", "part", "gold", "group", "set", "note", "question")
+
+
+def results_file(run_dir: Path) -> Path:
+    """results_complete.jsonl if failed claims were retried, otherwise results.jsonl."""
+    complete = run_dir / "results_complete.jsonl"
+    return complete if complete.exists() else run_dir / "results.jsonl"
+
+
+def retry_failed(run_dir: Path, tier: str, workers: int) -> None:
+    """Check again the claims that failed in an earlier run (e.g. flex had no capacity). Writes
+    results_complete.jsonl, summary_complete.json and reliability_complete.png next to the
+    originals, which are never changed. Retried rows record the tier they used."""
+    settings = load_settings()
+    rows = load_jsonl(run_dir / "results.jsonl")
+    failed = [i for i, r in enumerate(rows) if r.get("error")]
+    print(f"Retrying {len(failed)} failed claims on tier {tier}.")
+
+    def check(i):
+        row = {k: rows[i][k] for k in INPUT_FIELDS if k in rows[i]}
+        try:
+            result = result_row(row, check_claim(row["claim"], settings, service_tier=tier))
+        except Exception as e:
+            result = {**row, "error": f"{type(e).__name__}: {e}"}
+        rows[i] = {**result, "retried_tier": tier, "first_error": rows[i]["error"]}
+
+    run_parallel("retried", check, failed, workers=workers)
+    write_jsonl(rows, run_dir / "results_complete.jsonl")
+    summary = {**summarise(rows), "retried": {"tier": tier, "ids": [rows[i]["id"] for i in failed],
+                                              "git": git_state()}}
+    (run_dir / "summary_complete.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    plot_reliability(summary, run_dir, "reliability_complete.png")
+    print(f"Still failing: {summary['health']['n_failed']}. Read: {run_dir / 'summary_complete.json'}")
 
 
 def rescore(run_dir: Path) -> None:
@@ -171,7 +208,7 @@ def rescore(run_dir: Path) -> None:
     owner, _ = load_sheet()
     gold = {r["id"]: r["gold"] for r in owner}
     rows = []
-    for r in load_jsonl(run_dir / "results.jsonl"):
+    for r in load_jsonl(results_file(run_dir)):
         if r["set"] == "owner":
             if r["id"] not in gold:
                 continue                                   # now labelled "skip"
@@ -197,6 +234,8 @@ def main():
     parser.add_argument("--workers", type=int, default=4, help="claims checked at once")
     parser.add_argument("--rescore", type=Path, help="recompute an earlier run's summary with the "
                                                      "owner's current labels; no API calls")
+    parser.add_argument("--retry-failed", type=Path, help="check again the claims that failed in "
+                                                          "an earlier run")
     args = parser.parse_args()
     if args.rescore:
         rescore(args.rescore)
@@ -204,6 +243,9 @@ def main():
 
     settings = load_settings()
     tier = args.tier or settings.eval_service_tier
+    if args.retry_failed:
+        retry_failed(args.retry_failed, tier, args.workers)
+        return
     rows = load_sets([s.strip() for s in args.sets.split(",")], args.limit)
     estimate = len(rows) * ESTIMATED_USD_PER_CLAIM * (0.5 if tier == "flex" else 1)
     counts = {s: sum(r["set"] == s for r in rows) for s in dict.fromkeys(r["set"] for r in rows)}

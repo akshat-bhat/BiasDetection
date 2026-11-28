@@ -1,6 +1,7 @@
 """Tests for the Streamlit page, run headless with AppTest. The pipeline is replaced by a fake,
 so no model is called."""
 
+import re
 from datetime import datetime, timezone
 from unittest.mock import patch
 
@@ -116,6 +117,41 @@ def test_factual_claims_show_verified_quotes_sources_and_what_was_not_used():
     assert "quote was not in the source" in text
     assert at.expander[0].label == "Also read, not used (1)"
     assert "could not be searched" in at.warning[0].value and "HTTP 429" in at.warning[0].value
+
+
+def test_verdicts_show_a_confidence_only_where_one_is_defined():
+    claims = [{"id": f"c{i}", "text": f"Claim {i}.", "type": "factual",
+               "question_assumes": "open", "depends_on": []} for i in (1, 2, 3)]
+    signals = {"n_support": 3, "n_contradict": 0, "n_sources_distinct": 3, "samples": [],
+               "consistency": 1.0, "p_true_logprob": 0.97, "verbal_confidence": 95}
+
+    def result(cid, verdict, confidence, hidden, label="broad_consensus", basis="model_prior",
+               quote=None):
+        return {"claim_id": cid, "verdict": verdict, "confidence": confidence,
+                "confidence_hidden_reason": hidden, "score_v1": confidence, "signals": signals,
+                "contestedness": {"label": label, "rationale": "Settled.", "basis": basis,
+                                  "quote": quote}}
+
+    trace = fake_trace("Is coffee bad for you?", claims)
+    trace.final_answer["factual_results"] = [
+        result("c1", "supported", 0.87, None),
+        result("c2", "contradicted", None, "contested_experts", label="contested_experts",
+               basis="evidence", quote="Researchers disagree about this."),
+        {"claim_id": "c3", "error": "RuntimeError: boom"},
+    ]
+    with patch("engine.pipeline.run_pipeline", return_value=trace):
+        at = ask(AppTest.from_file(APP).run(), "Is coffee bad for you?")
+
+    assert not at.exception
+    text = all_text(at)
+    assert "Experts disagree, so there is no settled answer" in text
+    assert "From the sources: “Researchers disagree about this.”" in text
+    assert "Based on the model's general knowledge, not the sources shown." in text
+    assert "verdict could not be worked out" in at.warning[0].value
+    # st.badge renders as markdown, e.g. ":blue-badge[:material/speed: 87% confident]"
+    assert ":blue-badge[:material/speed: 87% confident]" in text
+    assert "Supported by the sources]" in text and "Contested among experts]" in text
+    assert len(re.findall(r"\d+% confident\]", text)) == 1    # only c1 shows a percentage
 
 
 def test_text_that_is_not_a_question_gets_a_friendly_message():

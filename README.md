@@ -14,8 +14,9 @@ biases, it makes them visible:
 **The question this project must answer:** does this pipeline reduce framing bias more than a
 single, well-prompted model call? If it doesn't, that is a valid result and gets reported.
 
-> Status: **Milestones 0–3 of 7 done** (setup; baseline framing experiment; decomposition; sources
-> with verified quotes). Verdicts, confidence, perspectives and the critic are not built yet.
+> Status: **Milestones 0–4 of 7 done** (setup; baseline framing experiment; decomposition; sources
+> with verified quotes; verdicts, confidence and the calibration test). Perspectives on value
+> claims, the critic and the written answer are not built yet.
 
 ---
 
@@ -187,10 +188,11 @@ results to `data/checks/model_capabilities.json`.
 | Unit tests | `.venv/Scripts/python -m pytest` | now |
 | Model capability check | `.venv/Scripts/python -m engine.check_models` | now |
 | Framing eval | `.venv/Scripts/python -m evals.framing_test --systems baseline,prompted,engine [--limit N] [--dry-run]` | M1 |
-| Streamlit app | `.venv/Scripts/python -m streamlit run app.py` | now (claims and sources); full in M6 |
+| Streamlit app | `.venv/Scripts/python -m streamlit run app.py` | now (claims, sources, verdicts); full in M6 |
 | Decompose sample questions | `.venv/Scripts/python -m evals.decompose_samples --dataset sample_questions` | now |
 | Sources and quotes for sample questions | `.venv/Scripts/python -m evals.evidence_samples --dataset sample_questions` | now |
-| Calibration eval | `.venv/Scripts/python -m evals.calibration_test --sets fever,owner,insufficient [--limit N]` | M4 |
+| Calibration eval | `.venv/Scripts/python -m evals.calibration_test --sets fever,owner,insufficient [--limit N] [--dry-run]` | now |
+| Recompute a calibration run after correcting labels (no API calls) | `.venv/Scripts/python -m evals.calibration_test --rescore data/eval_runs/<run>` | now |
 | Analyse eval runs | `.venv/Scripts/python -m evals.analyze <run_dir> [<other_run_dir>]` | M1 |
 
 Always run an eval with `--dry-run` first: it prints the number of calls and the estimated cost
@@ -214,8 +216,10 @@ engine/
   decompose.py          question -> neutral question + up to 6 typed claims          (M2)
   retrieve.py           Wikipedia + Semantic Scholar, cache, rate limits, BM25       (M3)
   evidence.py           queries, relevance, support check, quote verification        (M3)
+  verdict.py            verdict samples, logprob, verbal confidence, contestedness   (M4)
+  confidence.py         v1 score and when a confidence is shown (no model calls)     (M4)
   pipeline.py           runs the steps in order and writes the trace           (M2, grows)
-  confidence.py, perspectives.py, critic.py                                    (M4–M5)
+  perspectives.py, critic.py                                                   (M5)
 prompts/                one .md file per prompt; never inline in Python
 evals/                  framing_test.py, calibration_test.py, analyze.py, stats.py, datasets/   (M1, M4)
 tests/                  unit tests with a fake OpenAI client (no API cost)
@@ -250,8 +254,8 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | 1 | Baseline + prompted framing experiment | 12 Nov | **done** ([report](docs/milestone-1.md)) |
 | 2 | Decomposition + minimal Streamlit page | 14 Nov | **done** ([report](docs/milestone-2.md)) |
 | 3 | Retrieval, BM25, support check, quote verification | 16 Nov | **done** ([report](docs/milestone-3.md)) |
-| 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | next |
-| 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | |
+| 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | **done** ([report](docs/milestone-4.md)) |
+| 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | next |
 | 6 | App polish, password, feedback link, deploy | 22 Nov | |
 | 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | |
 
@@ -274,6 +278,6 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D36)
-- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md), [docs/milestone-3.md](docs/milestone-3.md): what is built, results, and what to read first
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D37)
+- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md), [docs/milestone-3.md](docs/milestone-3.md), [docs/milestone-4.md](docs/milestone-4.md): what is built, results, and what to read first
 - [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire

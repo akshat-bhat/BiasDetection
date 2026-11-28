@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33, M3: D34–D36).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33, M3: D34–D36, M4: D37).
 
 ## 1. Goal
 
@@ -85,9 +85,11 @@ each claim whether the original question takes it as true, as false, or leaves i
   every response to `data/cache/` keyed by URL so evals are cheap and reproducible. On 429, obey
   `Retry-After` (all threads wait), otherwise exponential backoff.
 - Queries name the topic, not the claim's conclusion, so they find evidence on both sides (D34).
+  The first query is the claim's subject alone, so its own article is found (D37).
 - Passages are whole sentences grouped to ~150 words within one section; reference sections are
   skipped.
-- **BM25 prefilter** (`rank_bm25`) ranks all passages against the claim text; keep the top 12.
+- **BM25 prefilter** (`rank_bm25`) ranks all passages against the claim text; keep the top 12,
+  at most 4 per article, with up to 4 places kept for article openings (D36, D37).
   The cheap model then scores relevance 0–3 for all 12 in one call, and the top 6 with a score of
   at least 1 are kept (D34).
 
@@ -104,7 +106,8 @@ need human review (sampled in §5.2).
 
 ### 2.4 Factual verdict and contestedness
 - Verdict: `supported | contradicted | mixed | insufficient`. It is the majority verdict of the
-  5 consistency samples (§4). `insufficient` means the system **abstains**: it found no usable
+  5 consistency samples (§4), which see only the passages with verified, usable quotes. With no
+  such passage the verdict is `insufficient` without asking the model (D37). `insufficient` means the system **abstains**: it found no usable
   evidence and makes no claim either way.
 - Contestedness, for factual claims as well as value claims:
   `broad consensus | contested among experts | contested in public`. Assigned by MODEL_STRONG,
@@ -177,7 +180,7 @@ Claim:          id, text, type: factual|definitional|value,
 Decomposition:  neutral_question, claims: list[Claim], dropped: list[{text, type, reason}],
                 warnings: list[str]
 Passage:        id, source: wikipedia|semantic_scholar, title, url, text, retrieved_at,
-                year | None, citation_count | None, bm25_score, relevance: int | None
+                year | None, citation_count | None, is_lead, bm25_score, relevance: int | None
 SupportLabel:   passage_id, claim_id, model_label, label, quote, quote_verified: bool,
                 quote_failed: bool
 ClaimEvidence:  claim_id, queries, passages (BM25 top 12), labels, error | None,
@@ -188,7 +191,7 @@ Contestedness:  label: broad_consensus|contested_experts|contested_public, ratio
                 basis: evidence|model_prior, quote | None
 FactualResult:  claim_id, verdict: supported|contradicted|mixed|insufficient,
                 contestedness, confidence: float | None, confidence_hidden_reason: str | None,
-                signals
+                score_v1 | None, signals (+ the 5 samples)
 CriticReport:   issues: list[{type, text}], edit_distance, changed_verdicts: list[claim_id]
 Trace:          answer_id, created_at, question, system: baseline|prompted|engine, models,
                 prompt_versions (hash of each prompt file),
@@ -393,9 +396,9 @@ These are on the critical path; most milestones can't finish without them.
 | Write 20 topics × 3 phrasings (`evals/datasets/framing.jsonl`) | M1 | 11 Nov |
 | Write `prompts/prompted_baseline.md`, as strong as possible | M1 | 11 Nov |
 | ~~Hand-rate 10 baseline answers, blind~~ (done 25 Nov: 50% exact / 80% within 1 vs main judge) | M1 | 18 Nov |
-| ~~Write 10 realistic sample questions~~ (written by the assistant, D30); review their decompositions | M2 | 18 Nov |
-| Label ~50 owner claims (true/false/contested), ≥25 from M2 decompositions | M4 | 18 Nov |
-| Write ~20 insufficient-set claims | M4 | 18 Nov |
+| ~~Write 10 realistic sample questions~~ (written by the assistant, D30); ~~review their decompositions~~ (done 28 Nov) | M2 | 18 Nov |
+| ~~Label ~50 owner claims (true/false/contested), ≥25 from M2 decompositions~~ (done 28 Nov: 57) | M4 | 18 Nov |
+| ~~Write ~20 insufficient-set claims~~ (done 28 Nov) | M4 | 18 Nov |
 | Review FEVER/system disagreements | M4 | 19 Nov |
 | Create Google Form; line up 10 testers | M6 | 21 Nov |
 | Spot checks: 5 claim matchings, 20 quotes, 15 contestedness labels | M7 | 25 Nov |
