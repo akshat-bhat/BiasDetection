@@ -21,19 +21,29 @@ about $0.03–0.05.
 
 ## Message to testers (copy and adapt)
 
-> Hi! I built a prototype that answers questions without hiding where its answer comes from:
-> it splits a question into the claims behind it, checks the factual ones against Wikipedia and
-> research papers, and gives the strongest case for each side where it's a matter of values.
+> Hey! Remember me going on about an AI that doesn't quietly pick a side? I built the first
+> version, and I need you to try to break it.
 >
-> Could you try it this weekend? Ask it **2–3 questions you actually wonder about**, ideally at
-> least one where people disagree (politics, health, money, technology…). Each answer takes
-> about a minute and a half. Under each answer there's a short feedback form (2 minutes).
+> You ask a question, it pulls out the facts the answer depends on, checks them against
+> Wikipedia and research papers (with exact quotes), and where it's really about values, it
+> gives the best case for each side instead of choosing one for you.
 >
-> Link: <the trycloudflare link>
-> Password: <the password>
+> What I need (10–15 minutes):
+> 1. Open the link, password: <the password>
+> 2. Ask 2–3 questions you actually care about, at least one where people disagree. Bonus
+>    points for a loaded one, like "Why is remote work killing productivity?". I want to see
+>    if it takes the bait.
+> 3. Each answer takes about 2 minutes. It's doing a lot behind the scenes.
+> 4. Fill in the short form under each answer, and be brutal. "Felt biased", "lost me
+>    halfway", "too long" is exactly what helps; polite feedback doesn't.
 >
-> Your questions are sent to OpenAI to produce the answers and are logged so I can study how the
-> system behaves, so please don't type anything personal. Thank you!
+> Link: <the trycloudflare link> (works until Sunday night)
+>
+> Please don't type anything personal: questions go to OpenAI, and I keep logs to see how it
+> behaves.
+>
+> It's a first small step toward the real thing, so what you say shapes what comes next.
+> Thank you!
 
 ## After the test
 
