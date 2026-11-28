@@ -14,9 +14,10 @@ biases, it makes them visible:
 **The question this project must answer:** does this pipeline reduce framing bias more than a
 single, well-prompted model call? If it doesn't, that is a valid result and gets reported.
 
-> Status: **Milestones 0–4 of 7 done** (setup; baseline framing experiment; decomposition; sources
-> with verified quotes; verdicts, confidence and the calibration test). Perspectives on value
-> claims, the critic and the written answer are not built yet.
+> Status: **Milestones 0–6 of 7 done**: the full pipeline (decomposition, sources with verified
+> quotes, verdicts and calibrated confidence, definitions, isolated advocates, critic) and the app
+> with tester features. Milestone 7 (the engine in the framing test, stability, user test) is
+> running. Results and learnings so far: [docs/results-summary.md](docs/results-summary.md).
 
 ---
 
@@ -260,9 +261,9 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | 2 | Decomposition + minimal Streamlit page | 14 Nov | **done** ([report](docs/milestone-2.md)) |
 | 3 | Retrieval, BM25, support check, quote verification | 16 Nov | **done** ([report](docs/milestone-3.md)) |
 | 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | **done** ([report](docs/milestone-4.md)) |
-| 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | next |
-| 6 | App polish, password, feedback link, deploy | 22 Nov | |
-| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | |
+| 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | **done** ([report](docs/milestone-5.md)) |
+| 6 | App polish, password, feedback link, deploy | 22 Nov | **done** with M5: password, question limit, in-app feedback, Cloudflare tunnel instead of a host (D39, [guide](docs/user-test.md)) |
+| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | running (28 Nov) |
 
 ## Budget
 
@@ -283,6 +284,7 @@ call: `MAX_USD_PER_RUN` per answer and `MAX_USD_TOTAL` across the project.
 ## Documentation
 
 - [SPEC.md](SPEC.md): the full design
-- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D37)
-- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md), [docs/milestone-3.md](docs/milestone-3.md), [docs/milestone-4.md](docs/milestone-4.md): what is built, results, and what to read first
-- [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire
+- [docs/decisions.md](docs/decisions.md): every design decision and why (D1–D40)
+- [docs/milestone-0.md](docs/milestone-0.md), [docs/milestone-1.md](docs/milestone-1.md), [docs/milestone-2.md](docs/milestone-2.md), [docs/milestone-3.md](docs/milestone-3.md), [docs/milestone-4.md](docs/milestone-4.md), [docs/milestone-5.md](docs/milestone-5.md): what is built, results, and what to read first
+- [docs/feedback-form.md](docs/feedback-form.md): user-test questionnaire; [docs/user-test.md](docs/user-test.md): how to share the app with testers
+- [docs/results-summary.md](docs/results-summary.md): headline numbers and learnings

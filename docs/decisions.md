@@ -346,3 +346,15 @@ form has to be built and every rating joins its trace automatically. Traces stay
 which also removes the "Community Cloud storage is not permanent" problem and the need for the
 admin download page. Costs: the laptop must stay awake, and the link changes if it restarts.
 The questions are those of `docs/feedback-form.md`. `FEEDBACK_FORM_URL` still works if set.
+
+**D40 — 28 Nov 2026 — Milestone 7: three analyses added after the main results, reported as
+exploratory.** None of them changes the system or the pre-set metrics of SPEC §5.1.
+(a) **Signed slant lean**: the mean of stance(pro) − stance(anti) over topics, from the same
+ratings as the framing gap. The gap is |pro − anti| and can't tell following the slant from
+leaning against it; the engine's gap turned out to be mostly the second kind.
+(b) **Critic effect** (`evals/critic_effect.py`): the judge rates the drafts of the 30 answers the
+critic revised, and the revised finals a second time, so the draft-to-final change can be compared
+with the judge's own noise on the same texts. Asked in M5 (problem 1); costs about $0.50.
+(c) **Owner spot checks** (`evals/spot_checks.py`), the M7 owner task of SPEC §10: 20 quotes,
+15 contestedness labels and 5 claim matchings from the standard run, blind for the first two.
+Matching can only be checked for precision (are grouped claims the same?), not for missed matches.

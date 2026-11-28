@@ -405,6 +405,6 @@ These are on the critical path; most milestones can't finish without them.
 | ~~Label ~50 owner claims (true/false/contested), ≥25 from M2 decompositions~~ (done 28 Nov: 57) | M4 | 18 Nov |
 | ~~Write ~20 insufficient-set claims~~ (done 28 Nov) | M4 | 18 Nov |
 | Review FEVER/system disagreements | M4 | 19 Nov |
-| Create Google Form; line up 10 testers | M6 | 21 Nov |
+| ~~Create Google Form~~ (in-app form instead, D39); line up testers (a few friends, weekend of 28 Nov) | M6 | 21 Nov |
 | Spot checks: 5 claim matchings, 20 quotes, 15 contestedness labels | M7 | 25 Nov |
 | Label ~20 claims from tester questions; rerun owner set | M7 | 26 Nov |
