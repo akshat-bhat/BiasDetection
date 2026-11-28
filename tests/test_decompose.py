@@ -132,7 +132,7 @@ def test_pipeline_rejects_empty_and_overlong_questions_before_calling(settings):
     with pytest.raises(ValueError, match="longer than"):
         run_pipeline("x" * (MAX_QUESTION_CHARS + 1), settings, client=client)
     with pytest.raises(ValueError, match="Unknown stage"):
-        run_pipeline("Is coffee healthy?", settings, until="verdict", client=client)
+        run_pipeline("Is coffee healthy?", settings, until="critic", client=client)
     assert client.requests == []
 
 

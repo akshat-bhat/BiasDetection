@@ -48,6 +48,7 @@ PAPERS_PER_QUERY = 3         # Semantic Scholar papers per query
 PASSAGE_WORDS = 150          # target passage length
 BM25_KEEP = 12               # passages passed on to the relevance step
 MAX_PER_ARTICLE = 4          # so one long article can't fill all 12 places
+MAX_LEADS = 4                # places kept for the opening passage of an article (D37)
 MAX_ATTEMPTS = 5
 TIMEOUT_S = 30
 
@@ -106,8 +107,10 @@ class Fetcher:
         self.cache_dir = cache_dir
         self.s2_api_key = s2_api_key
         self.has_contact = bool(wikipedia_contact.strip())
+        # The owner's contact goes to Wikipedia only; Semantic Scholar identifies us by the key.
         self.user_agent = USER_AGENT.format(
             contact=wikipedia_contact.strip() or "research prototype")
+        self.s2_user_agent = USER_AGENT.format(contact="research prototype")
         self._get = get
         self._sleep = sleep
 
@@ -132,7 +135,7 @@ class Fetcher:
 
     def _fetch(self, url: str, params: dict) -> dict:
         is_s2 = url.startswith("https://api.semanticscholar.org")
-        headers = {"User-Agent": self.user_agent}
+        headers = {"User-Agent": self.s2_user_agent if is_s2 else self.user_agent}
         if is_s2 and self.s2_api_key:
             headers["x-api-key"] = self.s2_api_key
         pacer = _s2_pacer if is_s2 else _wiki_pacer
@@ -250,7 +253,8 @@ def search_wikipedia(query: str, fetcher: Fetcher) -> tuple[list[Passage], list[
         url = "https://en.wikipedia.org/wiki/" + quote(page_title.replace(" ", "_"))
         texts = split_article(pages[0]["extract"])
         passages += [Passage(id=_passage_id("wikipedia", url, i), source="wikipedia",
-                             title=page_title, url=url, text=text, retrieved_at=fetched_at)
+                             title=page_title, url=url, text=text, retrieved_at=fetched_at,
+                             is_lead=i == 0)
                      for i, text in enumerate(texts)]
         log.append({"source": "wikipedia", "page": page_title, "passages": len(texts),
                     "cached": cached})
@@ -318,11 +322,17 @@ def tokenize(text: str) -> list[str]:
 
 
 def bm25_top(claim_text: str, passages: list[Passage], keep: int = BM25_KEEP,
-             per_article: int = MAX_PER_ARTICLE) -> list[Passage]:
+             per_article: int = MAX_PER_ARTICLE, max_leads: int = MAX_LEADS) -> list[Passage]:
     """Rank passages against the claim with BM25 and return the best `keep`, scores filled in.
 
-    At most `per_article` passages come from the same article or paper: in the first run, a list
-    of air accidents filled 10 of 12 places for "Flying is more dangerous than driving".
+    Two rules on top of the ranking:
+    - The opening passages of up to `max_leads` articles always get a place (the best-scoring
+      ones). An article's opening summarises its key facts (where, when, who), but it rarely
+      shares words with a false claim: for "The Eiffel Tower is located in Berlin", the opening
+      that says Paris scored below replica pages that mention Berlin (D37).
+    - At most `per_article` passages come from the same article or paper: in the first run, a
+      list of air accidents filled 10 of 12 places for "Flying is more dangerous than driving".
+    The result is in BM25 order.
     """
     passages = [p for p in passages if tokenize(p.text)]
     if not passages:
@@ -330,11 +340,14 @@ def bm25_top(claim_text: str, passages: list[Passage], keep: int = BM25_KEEP,
     scores = BM25Okapi([tokenize(p.text) for p in passages]).get_scores(tokenize(claim_text))
     for passage, score in zip(passages, scores):
         passage.bm25_score = round(float(score), 4)
-    top, per_url = [], Counter()
-    for passage in sorted(passages, key=lambda p: p.bm25_score, reverse=True):
-        if per_url[passage.url] < per_article:
-            top.append(passage)
-            per_url[passage.url] += 1
+    ranked = sorted(passages, key=lambda p: p.bm25_score, reverse=True)
+
+    top = [p for p in ranked if p.is_lead][:max_leads]
+    per_url = Counter(p.url for p in top)
+    for passage in ranked:
         if len(top) == keep:
             break
-    return top
+        if passage not in top and per_url[passage.url] < per_article:
+            top.append(passage)
+            per_url[passage.url] += 1
+    return sorted(top, key=lambda p: p.bm25_score, reverse=True)

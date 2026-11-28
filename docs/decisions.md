@@ -289,3 +289,31 @@ makes retrieval repeatable, which the M7 stability numbers need. Checked with a 
 Caveat for M4: the owner set's Part A claims come from the same 10 questions these prompts were
 revised on. The fixes are general rules, not topic-specific, but M4 reports owner-set results for
 Part A and Part B separately so any advantage shows.
+
+**D37 — 28 Nov 2026 — Verdict and confidence (Milestone 4): choices the spec left open.**
+Decided by the assistant under D30; each can be reversed.
+(a) **No usable evidence means `insufficient` without asking the model.** If no passage has a
+verified supports/contradicts quote, the engine abstains; the five verdict samples are skipped.
+Contestedness is still assessed, and its basis is then always `model_prior`.
+(b) **The verdict sees only the passages with verified, usable quotes**, not the support-check
+labels, so the verdict is a second reading of the evidence rather than a count of the labels.
+(c) **Ties among the 5 samples are broken cautiously:** supported vs contradicted gives `mixed`;
+any other tie goes to the more cautious verdict (`insufficient`, then `mixed`).
+(d) **v1 = 0.4 × logprob term + 0.3 × consistency + 0.3 × evidence term**, over whichever terms
+exist, kept between 0.01 and 0.99. The logprob term is P(yes) for "supported" and P(no) for
+"contradicted"; the evidence term is the share of usable labels that agree with the verdict,
+scaled by distinct sources up to 3. Hand-set, a placeholder for the calibration test to judge.
+(e) **Distinct sources merge identical quotes**, because Wikipedia copies sentences between
+articles (M3 finding).
+(f) **`contested_public` does not hide the confidence**; only `contested_experts` does (SPEC §4).
+(g) Found with smoke-test claims written for the purpose (not from any eval set):
+- The verdict prompt now says to draw the conclusions the evidence plainly implies. Before, "The
+  Eiffel Tower is located in Berlin" was `insufficient` because the passage named the Paris Metro
+  but never wrote "Paris".
+- **Up to 4 of the 12 BM25 places are kept for article openings.** An article's opening summarises
+  its key facts, but rarely shares words with a false claim: the Eiffel Tower opening lost to
+  replica pages that mention Berlin.
+- **The first search query is the claim's subject alone.** "Mount Everest Andes" found lists of
+  summits but not the Mount Everest article.
+- The support-check rule about findings from a different place no longer applies to claims about
+  where something is ("in the Andes" vs "in the Himalayas" contradicts).

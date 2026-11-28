@@ -172,13 +172,13 @@ def test_pipeline_gathers_evidence_for_factual_claims_only(settings):
         as_json({"scores": [{"passage": n, "score": 3} for n in range(1, 13)]}),
         as_json({"quote": "", "label": "irrelevant"}))
     trace = run_pipeline("Does coffee raise blood pressure?", settings, on_step=steps.append,
-                         client=client, fetcher=fake_fetcher(settings))
+                         until="evidence", client=client, fetcher=fake_fetcher(settings))
 
     answer = trace.final_answer
-    assert answer["pipeline_stage"] == "evidence"
+    assert answer["pipeline_stage"] == "evidence" and "factual_results" not in answer
     assert [e["claim_id"] for e in answer["evidence"]] == ["c1"]
     assert answer["evidence"][0]["n_support"] == 0 and len(answer["evidence"][0]["labels"]) == 3
-    assert steps[1].startswith("Searching Wikipedia and Semantic Scholar for 1 factual claim,")
+    assert steps[1].startswith("Checking 1 factual claim: searching Wikipedia and Semantic Scholar")
     saved = json.loads((settings.data_dir / "traces" / f"{trace.answer_id}.json").read_text())
     assert {"retrieve", "bm25", "relevance", "support_check"} <= {s["name"] for s in saved["steps"]}
 

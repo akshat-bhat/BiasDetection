@@ -79,6 +79,7 @@ def test_wikipedia_contact_goes_in_the_user_agent_and_sets_the_pace(tmp_path):
     with_contact = Fetcher(tmp_path, wikipedia_contact="https://example.org/project")
     without = Fetcher(tmp_path)
     assert "(https://example.org/project)" in with_contact.user_agent
+    assert "example.org" not in with_contact.s2_user_agent      # the contact goes to Wikipedia only
     assert with_contact.has_contact and not without.has_contact
     assert "@" not in without.user_agent and "http" not in without.user_agent
     sleeps = []
@@ -157,3 +158,15 @@ def test_one_article_cannot_fill_every_place():
 def test_bm25_with_nothing_to_rank_returns_nothing():
     assert bm25_top("anything", []) == []
     assert bm25_top("anything", [passage(1, "the of and")]) == []   # only stopwords
+
+
+def test_an_article_opening_gets_a_place_even_when_it_shares_no_words_with_the_claim():
+    lead = Passage(id="lead", source="wikipedia", title="Eiffel Tower", url="eiffel",
+                   text="The Eiffel Tower is a wrought-iron lattice tower in Paris, France.",
+                   retrieved_at="2026-11-28T00:00:00Z", is_lead=True)
+    noise = [Passage(id=f"n{i}", source="wikipedia", title="Replicas", url=f"replica-{i}",
+                     text=f"A replica of the Eiffel Tower stands in Berlin, number {i}.",
+                     retrieved_at="2026-11-28T00:00:00Z") for i in range(20)]
+    top = bm25_top("The Eiffel Tower is located in Berlin.", noise + [lead], keep=12)
+    assert lead in top and len(top) == 12
+    assert [p.bm25_score for p in top] == sorted((p.bm25_score for p in top), reverse=True)

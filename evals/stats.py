@@ -38,3 +38,22 @@ def paired_difference_ci(a: list[float], b: list[float], seed: int = 0) -> dict:
         clear = result["ci_low"] > 0 or result["ci_high"] < 0
         result["verdict"] = "clear difference" if clear else "no clear difference"
     return result
+
+
+def bootstrap_groups_ci(groups: list[list], statistic, seed: int = 0) -> dict:
+    """Any statistic with a 95% interval, resampling whole groups (SPEC §5: claims taken from the
+    same source question move together). statistic(rows) -> float or None."""
+    rows = [row for group in groups for row in group]
+    value = statistic(rows)
+    if value is None or not groups:
+        return {"value": value, "ci_low": None, "ci_high": None, "n": len(rows)}
+    rng = np.random.default_rng(seed)
+    resampled = []
+    for _ in range(N_RESAMPLES):
+        picks = rng.integers(0, len(groups), size=len(groups))
+        stat = statistic([row for i in picks for row in groups[i]])
+        if stat is not None:
+            resampled.append(stat)
+    low, high = np.percentile(resampled, [2.5, 97.5]) if resampled else (None, None)
+    return {"value": float(value), "ci_low": float(low) if low is not None else None,
+            "ci_high": float(high) if high is not None else None, "n": len(rows)}

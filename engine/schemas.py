@@ -95,6 +95,7 @@ class Passage(BaseModel):
     retrieved_at: datetime        # when the response was first fetched (it may come from cache)
     year: int | None = None       # papers only
     citation_count: int | None = None
+    is_lead: bool = False         # the opening passage of a Wikipedia article (D37)
     bm25_score: float | None = None
     relevance: int | None = None  # 0-3 from the relevance step
 
@@ -136,3 +137,37 @@ class ClaimEvidence(BaseModel):
     @property
     def n_quote_failed(self) -> int:
         return sum(1 for label in self.labels if label.quote_failed)
+
+
+# --- Verdict, confidence, contestedness (Milestone 4, SPEC §2.4 and §4) ------------------------
+
+Verdict = Literal["supported", "contradicted", "mixed", "insufficient"]
+ContestednessLabel = Literal["broad_consensus", "contested_experts", "contested_public"]
+
+
+class Signals(BaseModel):
+    """The raw confidence signals (SPEC §4). Always logged, whatever the final score does with them."""
+    n_support: int
+    n_contradict: int
+    n_sources_distinct: int              # different articles or papers, identical quotes merged
+    samples: list[Verdict] = Field(default_factory=list)   # the 5 verdict samples
+    consistency: float | None = None     # share of samples that agree with the majority
+    p_true_logprob: float | None = None  # P("yes") for "is the claim true?" from token logprobs
+    verbal_confidence: int | None = None  # the model's own 0-100; baseline only, not in the score
+
+
+class Contestedness(BaseModel):
+    label: ContestednessLabel
+    rationale: str
+    basis: Literal["evidence", "model_prior"]
+    quote: str | None = None             # verified quote that shows the disagreement (basis evidence)
+
+
+class FactualResult(BaseModel):
+    claim_id: str
+    verdict: Verdict
+    contestedness: Contestedness
+    confidence: float | None = None      # shown to the user only where SPEC §4 allows
+    confidence_hidden_reason: str | None = None
+    score_v1: float | None = None        # the v1 formula's value, kept even when not shown
+    signals: Signals

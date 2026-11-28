@@ -31,7 +31,9 @@ Things that do not support or contradict a claim:
   one kind of degree when the claim is about all degrees, a single patient's case when the claim
   is about a general effect. A study of a sample of people is fine; it is how general effects are
   measured.
-- A finding about a different place, time or group than the claim names, unless the passage says
-  it applies there too.
+- A finding measured in a different place, time or group than the claim is about, unless the
+  passage says it applies there too: a study of Chinese cities does not settle a claim about
+  Germany. This is not the same as a claim about where or when something is: if the claim says a
+  mountain is in the Andes and the passage says it is in the Himalayas, that contradicts it.
 
 Return JSON: {"quote": "...", "label": "supports" | "contradicts" | "irrelevant"}
