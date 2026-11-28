@@ -23,7 +23,7 @@ STEPS: dict[str, tuple[str, str]] = {
     "consistency":          ("cheap",  "none"),
     "logprob":              ("cheap",  "none"),
     "verbal_confidence":    ("cheap",  "none"),
-    "match_claims":         ("cheap",  "none"),
+    "match_claims":         ("cheap",  "none"),      # stability eval (M7)
     "decompose":            ("strong", "medium"),
     "position_discovery":   ("strong", "medium"),
     "critic":               ("strong", "medium"),
