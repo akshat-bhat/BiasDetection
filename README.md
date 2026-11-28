@@ -263,7 +263,7 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | **done** ([report](docs/milestone-4.md)) |
 | 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | **done** ([report](docs/milestone-5.md)) |
 | 6 | App polish, password, feedback link, deploy | 22 Nov | **done** with M5: password, question limit, in-app feedback, Cloudflare tunnel instead of a host (D39, [guide](docs/user-test.md)) |
-| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | running (28 Nov) |
+| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | framing test **done** ([report](docs/milestone-7.md)); user test running (weekend of 28 Nov) |
 
 ## Budget
 

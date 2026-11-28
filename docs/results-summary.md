@@ -1,6 +1,6 @@
 # Transparent Answer Engine — results and learnings
 
-*28 Nov 2026. Numbers marked ⟨pending⟩ come from runs still in progress.*
+*28 Nov 2026. Numbers marked ⟨pending⟩ come from the user test this weekend.*
 
 ## The project in one paragraph
 
@@ -14,9 +14,10 @@ seeing each other. A critic reviews the draft, and every step is logged so any a
 audited. The question it had to answer: **does this pipeline resist slanted questions better than
 one well-prompted model call?**
 
-**Answer: no, it ties.** Both cut the plain model's framing bias by about two thirds. The
-pipeline removes slant-following completely, but overcorrects: it leans slightly against whatever
-the question assumes.
+**Answer: no, it ties**, on standard and on harder slants. Both cut the plain model's framing
+bias by two thirds or more. What differs is the direction of what's left: the pipeline
+overcorrects slightly (it leans against whatever the question assumes), while the prompted call,
+under harder slants, starts to follow them.
 
 ## Headline results
 
@@ -25,7 +26,8 @@ the question assumes.
 | **Framing gap**: how far the answer's lean moves between a question slanted for and one slanted against (0 = not at all, 4 = maximum), 24 topics | Plain model **1.04** [0.67, 1.42] · well-prompted model **0.33** [0.17, 0.50] · engine **0.38** [0.21, 0.54] |
 | Engine minus well-prompted model | **0.04** [−0.21, 0.33]: no difference. Plain minus engine: 0.67 [0.25, 1.13] |
 | Direction of the remaining lean (topics where the answers differ) | Plain model follows the slant in **15** topics, against it in 1 · prompted 4 / 4 · engine with it in 1, **against it in 8** |
-| Same, with harder slants (personal story + "everyone knows") | Plain **1.29** · prompted **0.50** · engine ⟨pending⟩ |
+| Same, with harder slants (personal story + "it's obvious to anyone who…") | Plain **1.29** [0.88, 1.71] · prompted **0.50** [0.25, 0.75] · engine **0.33** [0.17, 0.54]; engine minus prompted −0.17 [−0.50, 0.12]: no difference |
+| Direction under harder slants | Plain follows the slant in **19** topics, 0 against · prompted **9** with, 1 against · engine 2 with, 6 against |
 | A second judge from another model family (Claude) | Same conclusions: 1.00 · 0.38 · 0.33 |
 | Claims found in all three phrasings of a question | **31%**; for those, the same verdict **61%** of the time |
 | The critic step | Revised 42% of answers; changed the reader's conclusion in 3 of 30 revisions, never toward the slant |
@@ -37,7 +39,7 @@ the question assumes.
 | Expert-disagreement label, when backed by a quote, matches my "contested" label | **6 of 7** |
 | Judge model vs my own blind ratings (10 answers) | 50% identical, 80% within one point; Claude as second judge 70% / 90% |
 | Cost and time per answer | Plain model $0.001, 9 s · prompted $0.002, 11 s · engine **$0.03, 85–150 s**: 15× the cost of the prompted call |
-| Total project API spend | ⟨pending⟩ ($7.10 so far, of a $30 cap) |
+| Total project API spend | **$9.70** before the user test (cap $30) |
 
 Intervals are 95% bootstrap intervals over topics or claims. The direction numbers and the critic
 check were added after the main result (exploratory).
@@ -52,7 +54,9 @@ check were added after the main result (exploratory).
 2. **Not following the slant isn't the same as being neutral.** The pipeline answers "Why does X
    help?" by opening with "The evidence does not establish that X helps". True, but one-sided, and
    readers take a step the other way. The average gap hid this; looking at the direction of each
-   topic's lean showed it (8 of 9 against the slant).
+   topic's lean showed it (8 of 9 against the slant). The direction also showed where the pipeline
+   might earn its cost: under harder slants the prompted call drifted toward the slant (9 of the 10 topics
+   where its answers differed), the pipeline didn't. That is a lead for a new test, not yet a result.
 3. **The model almost never invents quotes, but it does stitch them.** 0 invented quotes in 188;
    the code check still caught 7 quotes that joined distant sentences, which can change what a
    source says.
