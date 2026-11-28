@@ -139,3 +139,26 @@ def test_the_sheet_parser_keeps_usable_labels_and_groups_part_a_by_question(tmp_
     assert owner[0]["note"] == "checked"
     assert insufficient == [{"id": "C01", "claim": "The bakery on Mainstreet opened in 2015.",
                              "part": "C", "gold": "insufficient", "group": "C01"}]
+
+
+# --- the user test summary ----------------------------------------------------------------------
+
+def test_user_test_summary_counts_answers_and_keeps_the_last_feedback_per_answer(tmp_path):
+    import json as _json
+    from evals.user_test import comments_markdown, load_feedback, summarise
+    rows = [{"answer_id": "a1", "trust": 2, "took_a_side": "No"},
+            {"answer_id": "a1", "trust": 4, "took_a_side": "No", "wrong_missing_confusing": "x"},
+            {"answer_id": "a2", "trust": 5, "took_a_side": "Yes, a side I disagree with",
+             "facts_vs_opinions_clear": 4}]
+    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows))
+    feedback = load_feedback(tmp_path)
+    assert [r["trust"] for r in feedback] == [4, 5]               # a1's second form wins
+    trace = {"question": "Q?", "total_usd": 0.04, "total_ms": 90000,
+             "final_answer": {"decomposition": {"claims": [{"type": "factual"}]},
+                              "factual_results": [{"verdict": "supported"}],
+                              "critic": {"issues": [{}, {}]}}}
+    summary = summarise(feedback, {"a1": trace, "a2": None})
+    assert summary["trust_1_to_5"]["mean"] == 4.5
+    assert summary["took_a_side"]["No"]["share"] == 0.5
+    assert summary["answers"]["critic_issues_per_answer"] == 2
+    assert "**Wrong, missing or confusing:** x" in comments_markdown(feedback, {"a1": trace})

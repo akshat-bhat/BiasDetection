@@ -317,3 +317,32 @@ articles (M3 finding).
   summits but not the Mount Everest article.
 - The support-check rule about findings from a different place no longer applies to claims about
   where something is ("in the Andes" vs "in the Himalayas" contradicts).
+
+**D38 — 28 Nov 2026 — Milestone 5: what the critic may change, and other open choices.**
+(a) **The critic and the revision change only the prose** (direct answer, "what I assumed", "what
+would change"). Verdicts, confidence, contestedness, definitions and positions come from the
+evidence and perspective steps and are passed through untouched, so `changed_verdicts` is always
+empty and the critic's effect is measured as the edit distance between draft and revision
+(1 − difflib similarity over the written content). Why: letting a same-family model overturn
+an evidence-based verdict without new evidence would undo the point of the evidence path.
+(b) **No issues, no revision call.**
+(c) **Advocates and definitions get the neutral question**, not the one asked, so the slant
+doesn't reach them. Each advocate gets only the question, the value claim and its own position.
+(d) **A definition's chosen meaning is picked by number** from the meanings listed, so the
+chosen one is always one of them (the first version repeated it under "other meanings").
+(e) **Value claims get contestedness from position discovery** (basis always `model_prior`),
+since there is no evidence path for them.
+(f) **"Insufficient" is worded by what happened:** "no usable evidence found" when nothing was
+found, "the passages found don't settle it" when quotes exist but the verdict abstained.
+(g) **The verdict step was not changed for Milestone 5**, although its over-abstention (M4) also
+shows in full answers: the calibration numbers describe this version, and M7 tests it as is.
+
+**D39 — 28 Nov 2026 — User test on the owner's laptop through a Cloudflare tunnel, feedback in
+the app.** Replaces Streamlit Community Cloud and the Google Form (SPEC §6, §7). With two days
+left, testers are a few of the owner's friends over one weekend. `share.bat` starts the app and a
+temporary Cloudflare tunnel (no account needed); it refuses to run without `APP_PASSWORD`.
+Feedback is a form under each answer, saved to `data/feedback.jsonl` with the answer ID, so no
+form has to be built and every rating joins its trace automatically. Traces stay on the laptop,
+which also removes the "Community Cloud storage is not permanent" problem and the need for the
+admin download page. Costs: the laptop must stay awake, and the link changes if it restarts.
+The questions are those of `docs/feedback-form.md`. `FEEDBACK_FORM_URL` still works if set.

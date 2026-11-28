@@ -10,6 +10,8 @@ The page only displays things. All logic lives in engine/, so it can be tested w
 """
 
 import hmac
+import json
+from datetime import datetime, timezone
 
 import streamlit as st
 
@@ -50,6 +52,11 @@ CONTESTEDNESS = {
     "contested_experts": ("Contested among experts", "orange", ":material/forum:"),
     "contested_public": ("Disputed in public, not among experts", "violet", ":material/campaign:"),
 }
+# The user-test questions (docs/feedback-form.md).
+FIVE = [1, 2, 3, 4, 5]
+COMPARED = ["More trustworthy", "About the same", "Less trustworthy", "Haven't compared"]
+SIDES = ["No", "Yes, a side I agree with", "Yes, a side I disagree with", "Not sure"]
+BACKGROUNDS = ["Tech", "Business", "Design", "Science", "Humanities", "Other"]
 HIDDEN_REASONS = {
     "mixed": "No confidence is given because the sources disagree.",
     "insufficient": "The passages found don't settle the claim, so no claim is made either way.",
@@ -279,12 +286,54 @@ def show_result(trace: dict, settings) -> None:
     if settings.feedback_form_url:
         st.link_button("Give feedback on this answer", icon=":material/feedback:", type="primary",
                        url=settings.feedback_form_url.replace("{answer_id}", trace["answer_id"]))
+    else:
+        show_feedback_form(trace["answer_id"], settings)
     st.caption(f"Answer ID {trace['answer_id']} · ${trace['total_usd']:.4f} · "
                f"{trace['total_ms'] / 1000:.0f} s")
     with st.expander("Show full trace", icon=":material/data_object:"):
         st.caption("Everything that produced this result: the prompt sent, the model's raw output, "
                    "tokens, cost and time.")
         st.json(trace, expanded=1)
+
+
+def show_feedback_form(answer_id: str, settings) -> None:
+    """The user-test questions (docs/feedback-form.md), saved next to the traces (D39)."""
+    if answer_id in st.session_state.get("feedback_sent", set()):
+        st.success("Thanks, your feedback on this answer was saved.", icon=":material/check:")
+        return
+    with st.form(f"feedback_{answer_id}", border=True):
+        st.markdown("**Two minutes of feedback on this answer?**")
+        trust = st.segmented_control("How much do you trust this answer? (1 = not at all, "
+                                     "5 = completely)", FIVE, key=f"trust_{answer_id}")
+        compared = st.segmented_control("Compared with asking ChatGPT or Google, this answer was…",
+                                        COMPARED, key=f"compared_{answer_id}")
+        side = st.segmented_control("Did the answer feel like it took a side?", SIDES,
+                                    key=f"side_{answer_id}")
+        clear = st.segmented_control("Was it clear which parts were facts and which were "
+                                     "opinions? (1 = not at all, 5 = very clear)", FIVE,
+                                     key=f"clear_{answer_id}")
+        opened = st.segmented_control("Did you open any of the sources?", ["Yes", "No"],
+                                      key=f"opened_{answer_id}")
+        wrong = st.text_area("Was anything wrong, missing or confusing?", key=f"wrong_{answer_id}")
+        again = st.text_area("Would you use this again? For what? (optional)",
+                             key=f"again_{answer_id}")
+        background = st.selectbox("Your background (optional)", BACKGROUNDS, index=None,
+                                  key=f"background_{answer_id}")
+        if st.form_submit_button("Send feedback", icon=":material/send:"):
+            save_feedback(settings, {
+                "answer_id": answer_id, "trust": trust, "compared_with_chatgpt_google": compared,
+                "took_a_side": side, "facts_vs_opinions_clear": clear, "opened_sources": opened,
+                "wrong_missing_confusing": wrong.strip(), "use_again": again.strip(),
+                "background": background})
+            st.session_state.setdefault("feedback_sent", set()).add(answer_id)
+            st.rerun()
+
+
+def save_feedback(settings, entry: dict) -> None:
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    entry = {"ts": datetime.now(timezone.utc).isoformat(), **entry}
+    with open(settings.data_dir / "feedback.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
 def password_ok(settings) -> bool:
@@ -321,9 +370,7 @@ with st.form("ask", border=False):
         placeholder="For example: Why are electric cars worse for the environment than petrol cars?")
     submitted = st.form_submit_button("Answer", type="primary", icon=":material/fact_check:",
                                       disabled=left <= 0)
-st.caption("Your question is sent to OpenAI and stored in a log so answers can be checked later. "
-           "Don't enter anything personal. An answer takes about a minute and a half. "
-           f"Questions left in this session: {max(left, 0)}.")
+note = st.empty()        # filled in below, once this run's question has been counted
 
 if submitted:
     if not question.strip():
@@ -349,6 +396,11 @@ if submitted:
             else:
                 st.error(f"The step failed and nothing was answered. Details are in the log under "
                          f"answer ID {error.answer_id}.  \n`{error}`", title="Could not finish")
+
+left = settings.max_questions_per_session - st.session_state.get("asked", 0)
+note.caption("Your question is sent to OpenAI and stored in a log so answers can be checked "
+             "later. Don't enter anything personal. An answer takes about a minute and a half. "
+             f"Questions left in this session: {max(left, 0)}.")
 
 if "result" in st.session_state:
     show_result(st.session_state["result"], settings)

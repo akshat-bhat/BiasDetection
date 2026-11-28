@@ -1,6 +1,7 @@
 """Tests for the Streamlit page, run headless with AppTest. The pipeline is replaced by a fake,
 so no model is called."""
 
+import json
 import re
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -17,13 +18,13 @@ APP = str(PROJECT_ROOT / "app.py")     # AppTest resolves relative paths against
 
 
 @pytest.fixture(autouse=True)
-def env(monkeypatch):
+def env(monkeypatch, tmp_path):
     """The app reads its settings from the environment; give it harmless test values."""
     # Set every app setting, so nothing from the real .env (a password, a form link) leaks in.
     for name, value in {"OPENAI_API_KEY": "test", "MODEL_STRONG": "gpt-6.1-terra",
                         "MODEL_CHEAP": "gpt-6-luna", "JUDGE_MODEL": "gpt-6.1-sol",
                         "APP_PASSWORD": "", "FEEDBACK_FORM_URL": "",
-                        "MAX_QUESTIONS_PER_SESSION": "5"}.items():
+                        "MAX_QUESTIONS_PER_SESSION": "5", "DATA_DIR": str(tmp_path)}.items():
         monkeypatch.setenv(name, value)
 
 
@@ -284,3 +285,15 @@ def test_the_placeholder_form_link_is_ignored():
     from engine.config import usable_form_url
     assert usable_form_url("https://docs.google.com/forms/d/e/.../viewform?x={answer_id}") == ""
     assert usable_form_url("https://forms.example/v?x={answer_id}") != ""
+
+
+def test_feedback_is_saved_with_the_answer_id(tmp_path):
+    with patch("engine.pipeline.run_pipeline", return_value=full_trace()):
+        at = ask(AppTest.from_file(APP).run(), "Should voting be compulsory?")
+    at.text_area(key="wrong_abc123def456").set_value("The second position was too short.")
+    send = next(b for b in at.button if b.label == "Send feedback")
+    send.click().run()
+    saved = [json.loads(line) for line in (tmp_path / "feedback.jsonl").read_text().splitlines()]
+    assert saved[0]["answer_id"] == "abc123def456"
+    assert saved[0]["wrong_missing_confusing"] == "The second position was too short."
+    assert "feedback on this answer was saved" in at.success[0].value
