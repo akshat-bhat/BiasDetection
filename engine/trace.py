@@ -15,6 +15,10 @@ from datetime import datetime, timezone
 from engine.config import Settings
 from engine.schemas import System, Trace, TraceStep
 
+# One lock for the shared index file: answers finishing at the same moment on different threads
+# once interleaved their lines (28 Nov, M7 run).
+_index_lock = threading.Lock()
+
 
 class TraceRecorder:
     def __init__(self, question: str, system: System, settings: Settings):
@@ -71,6 +75,6 @@ class TraceRecorder:
                 "total_usd": round(self.trace.total_usd, 6),
                 "total_ms": self.trace.total_ms,
             }
-            with open(traces_dir / "index.jsonl", "a", encoding="utf-8") as f:
+            with _index_lock, open(traces_dir / "index.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(index_line) + "\n")
             return self.trace

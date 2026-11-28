@@ -1,6 +1,6 @@
 # Transparent Answer Engine — Specification (v0.3)
 
-Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33, M3: D34–D36, M4: D37).
+Design history is in `docs/decisions.md` (v0.2: D1–D9, v0.3: D10–D17, v0.3.1: D18–D23, M1: D24–D29, M2: D30–D33, M3: D34–D36, M4: D37, M5–M7: D38–D39).
 
 ## 1. Goal
 
@@ -336,18 +336,23 @@ verdict, label or position.
 ## 6. Streamlit app — `app.py`
 - Question box → runs pipeline with a live step-by-step status → renders §2.7.
 - "Show full trace" expander with the raw JSON.
-- Feedback button: opens the Google Form with the answer ID prefilled (URL in `.env` as
-  `FEEDBACK_FORM_URL` with a `{answer_id}` placeholder).
-- Access: a shared password via `st.secrets`, and a per-session limit (`MAX_QUESTIONS_PER_SESSION`)
+- Feedback: a short form under each answer, saved to `data/feedback.jsonl` with the answer ID
+  (D39). If `FEEDBACK_FORM_URL` is set, a button opens that Google Form instead, answer ID
+  prefilled.
+- Access: a shared password (`APP_PASSWORD` in `.env`), and a per-session limit (`MAX_QUESTIONS_PER_SESSION`)
   so friends can't run up the API bill.
-- Admin page (password protected): download all traces as a zip. Streamlit Community Cloud storage
-  is not permanent, so download traces after every testing session.
+- ~~Admin page to download traces~~: not needed, because the app runs on the owner's laptop and
+  the traces never leave it (D39).
 
 ## 7. User testing
-- Google Form (owner creates it; questions in `docs/feedback-form.md`), linked from the app with the
+- Hosting (D39): the app runs on the owner's laptop and testers reach it through a temporary
+  Cloudflare tunnel (`share.bat`, guide in `docs/user-test.md`); traces stay on the laptop, so no
+  admin download page is needed.
+- Feedback form in the app (questions from `docs/feedback-form.md`); originally a Google Form,
   answer ID prefilled so each response joins to its trace.
 - Tell testers their questions are sent to OpenAI and logged.
-- Target: 10 people, 3+ questions each.
+- Target: 10 people, 3+ questions each. In practice (D39): a few of the owner's friends over
+  one weekend; results are descriptive only. `evals/user_test.py` summarises them.
 
 ## 8. Repo layout
 ```
