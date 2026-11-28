@@ -186,9 +186,10 @@ def test_pipeline_gathers_evidence_for_factual_claims_only(settings):
 def test_a_failing_claim_keeps_its_error_and_the_run_still_finishes(settings):
     client = FakeClient(decomposition(("Caffeine raises blood pressure.", "factual")),
                         RuntimeError("model down"))
-    trace = run_pipeline("Does coffee raise blood pressure?", settings, client=client,
-                         fetcher=fake_fetcher(settings))
+    trace = run_pipeline("Does coffee raise blood pressure?", settings, until="verdict",
+                         client=client, fetcher=fake_fetcher(settings))
     assert trace.final_answer["evidence"][0]["error"] == "RuntimeError: model down"
+    assert trace.final_answer["factual_results"] == []        # no verdict without evidence
 
 
 def test_hitting_the_spending_limit_during_evidence_stops_the_whole_run(settings):

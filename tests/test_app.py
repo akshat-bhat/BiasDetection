@@ -19,8 +19,11 @@ APP = str(PROJECT_ROOT / "app.py")     # AppTest resolves relative paths against
 @pytest.fixture(autouse=True)
 def env(monkeypatch):
     """The app reads its settings from the environment; give it harmless test values."""
+    # Set every app setting, so nothing from the real .env (a password, a form link) leaks in.
     for name, value in {"OPENAI_API_KEY": "test", "MODEL_STRONG": "gpt-6.1-terra",
-                        "MODEL_CHEAP": "gpt-6-luna", "JUDGE_MODEL": "gpt-6.1-sol"}.items():
+                        "MODEL_CHEAP": "gpt-6-luna", "JUDGE_MODEL": "gpt-6.1-sol",
+                        "APP_PASSWORD": "", "FEEDBACK_FORM_URL": "",
+                        "MAX_QUESTIONS_PER_SESSION": "5"}.items():
         monkeypatch.setenv(name, value)
 
 
@@ -188,3 +191,96 @@ def test_spending_limit_gets_its_own_message():
         at = ask(AppTest.from_file(APP).run(), "Is coffee healthy?")
     assert not at.exception
     assert "spending limit" in at.error[0].value
+
+
+# --- the full answer (Milestone 5) --------------------------------------------------------------
+
+def full_trace():
+    claims = [
+        {"id": "c1", "text": "Compulsory voting raises turnout.", "type": "factual",
+         "question_assumes": "open", "depends_on": []},
+        {"id": "c2", "text": "'Compulsory' can mean attending or casting a valid vote.",
+         "type": "definitional", "question_assumes": "open", "depends_on": []},
+        {"id": "c3", "text": "Voting should be compulsory.", "type": "value",
+         "question_assumes": "open", "depends_on": ["c1"]},
+    ]
+    trace = fake_trace("Should voting be compulsory?", claims)
+    written = {"direct_answer": "On the evidence: turnout rises. On the values: people differ.",
+               "what_i_assumed": ["Compulsory means attending."],
+               "what_would_change": ["Evidence that turnout does not rise."]}
+    trace.final_answer.update({
+        "pipeline_stage": "answer",
+        "definitions": [{"claim_id": "c2", "term": "compulsory", "chosen": "Attending a polling place",
+                         "why_chosen": "Most systems allow a blank ballot.",
+                         "meanings": [{"meaning": "Attending a polling place",
+                                       "how_the_answer_changes": "Blank votes count."},
+                                      {"meaning": "Casting a valid vote",
+                                       "how_the_answer_changes": "Stronger compulsion."}]}],
+        "perspectives": [{"claim_id": "c3", "why_these": "These are the main views.",
+                          "contestedness": {"label": "contested_public", "rationale": "r",
+                                            "basis": "model_prior", "quote": None},
+                          "positions": [{"id": "p1", "name": "Civic duty", "who_holds_it": "Some",
+                                         "case": "Voting is a duty like jury service.",
+                                         "relies_on": ["Turnout rises."]},
+                                        {"id": "p2", "name": "Freedom not to vote",
+                                         "who_holds_it": "Others",
+                                         "case": "Abstaining is a choice.", "relies_on": []}]}],
+        "draft": {**written, "direct_answer": "Turnout rises, so it should be compulsory."},
+        "answer": written,
+        "critic": {"issues": [{"type": "loaded_framing", "text": "Picks a side on the value."}],
+                   "edit_distance": 0.4, "revised": True, "changed_verdicts": []},
+    })
+    return trace
+
+
+def test_the_full_answer_shows_every_section_in_order():
+    with patch("engine.pipeline.run_pipeline", return_value=full_trace()):
+        at = ask(AppTest.from_file(APP).run(), "Should voting be compulsory?")
+    assert not at.exception
+    headers = [h.value for h in at.subheader]
+    assert headers == ["Answer", "What the evidence shows", "Definitions",
+                       "Where it comes down to values"]
+    text = all_text(at)
+    assert "On the evidence: turnout rises. On the values: people differ." in text
+    assert "Attending a polling place :blue-badge[Used in this answer]" in text
+    assert "Voting is a duty like jury service." in text and "Abstaining is a choice." in text
+    assert "Why these positions: These are the main views." in text
+    assert "Compulsory means attending." in text and "Evidence that turnout does not rise." in text
+    assert "Turnout rises, so it should be compulsory." in text      # the draft, in the critic box
+    assert any(e.label.startswith("What a critic found before you saw this (1 issue)")
+               for e in at.expander)
+
+
+def test_a_password_is_asked_for_when_one_is_set(monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "letmein")
+    at = AppTest.from_file(APP).run()
+    assert not at.text_area                                     # no question box yet
+    at.text_input[0].set_value("wrong")
+    at.button[0].click().run()
+    assert "not right" in at.error[0].value and not at.text_area
+    at.text_input[0].set_value("letmein")
+    at.button[0].click().run()
+    assert at.text_area(key="question") is not None
+
+
+def test_the_question_limit_stops_further_questions(monkeypatch):
+    monkeypatch.setenv("MAX_QUESTIONS_PER_SESSION", "1")
+    with patch("engine.pipeline.run_pipeline", return_value=full_trace()) as run:
+        at = ask(AppTest.from_file(APP).run(), "Should voting be compulsory?")
+        ask(at, "Another question?")
+    assert run.call_count == 1
+    assert "Questions left in this session: 0" in all_text(at)
+
+
+def test_the_feedback_link_carries_the_answer_id(monkeypatch):
+    monkeypatch.setenv("FEEDBACK_FORM_URL", "https://forms.example/viewform?entry.1={answer_id}")
+    with patch("engine.pipeline.run_pipeline", return_value=full_trace()):
+        at = ask(AppTest.from_file(APP).run(), "Should voting be compulsory?")
+    links = [b for b in at.get("link_button")]
+    assert links and links[0].proto.url == "https://forms.example/viewform?entry.1=abc123def456"
+
+
+def test_the_placeholder_form_link_is_ignored():
+    from engine.config import usable_form_url
+    assert usable_form_url("https://docs.google.com/forms/d/e/.../viewform?x={answer_id}") == ""
+    assert usable_form_url("https://forms.example/v?x={answer_id}") != ""

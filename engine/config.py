@@ -29,6 +29,8 @@ STEPS: dict[str, tuple[str, str]] = {
     "critic":               ("strong", "medium"),
     "contestedness":        ("strong", "low"),
     "advocate":             ("strong", "low"),
+    "definitions":          ("strong", "low"),
+    "draft":                ("strong", "low"),
     "revision":             ("strong", "low"),
     "baseline":             ("strong", "medium"),
     "prompted":             ("strong", "medium"),
@@ -53,6 +55,11 @@ class Settings:
     data_dir: Path
     s2_api_key: str = ""          # optional; without it Semantic Scholar rate-limits much harder
     wikipedia_contact: str = ""   # email or URL for the User-Agent; without it Wikipedia is slow
+    # The app only (SPEC §6): a shared password for testers (empty = no password), a limit on
+    # questions per browser session, and the feedback form link with an {answer_id} placeholder.
+    app_password: str = ""
+    max_questions_per_session: int = 5
+    feedback_form_url: str = ""
 
     def model_for(self, role: str) -> str:
         return {"strong": self.model_strong, "cheap": self.model_cheap, "judge": self.judge_model}[role]
@@ -80,4 +87,13 @@ def load_settings(data_dir: Path | None = None) -> Settings:
         data_dir=data_dir or PROJECT_ROOT / "data",
         s2_api_key=os.getenv("S2_API_KEY", "").strip(),
         wikipedia_contact=os.getenv("WIKIPEDIA_CONTACT", "").strip(),
+        app_password=os.getenv("APP_PASSWORD", "").strip(),
+        max_questions_per_session=int(os.getenv("MAX_QUESTIONS_PER_SESSION", "5")),
+        feedback_form_url=usable_form_url(os.getenv("FEEDBACK_FORM_URL", "")),
     )
+
+
+def usable_form_url(url: str) -> str:
+    """The feedback link, or "" if it is still the placeholder from .env.example."""
+    url = url.strip()
+    return url if url and "{answer_id}" in url and "/.../" not in url else ""

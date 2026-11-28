@@ -1,13 +1,15 @@
 """Streamlit app (SPEC §6). Run with:  .venv/Scripts/python -m streamlit run app.py
 
-Milestone 4 version: the question is split into claims (which type each claim has, what the
-question takes for granted). Every factual claim shows a verdict, a confidence where one is
-defined (SPEC §4), whether experts agree, and the sources with verified quotes. Perspectives on
-value claims and the written answer arrive in Milestone 5; password, session limit and feedback
-link in Milestone 6.
+The full answer in the order of SPEC §2.7: a short direct answer; each factual claim with its
+verdict, confidence where one is defined (SPEC §4), whether experts agree, and the sources with
+verified quotes; the meanings of key terms; the strongest case for each side of value claims;
+what was assumed and what would change the answer; what the critic found. For testers (SPEC §6):
+an optional shared password, a limit on questions per session, and a feedback link.
 
 The page only displays things. All logic lives in engine/, so it can be tested without a browser.
 """
+
+import hmac
 
 import streamlit as st
 
@@ -15,16 +17,17 @@ from engine import pipeline
 from engine.config import load_settings
 from engine.llm import BudgetExceeded
 
-# What each claim type means and what later milestones will do with it.
+# What each claim type means and what the engine does with it.
 CLAIM_TYPES = {
     "factual": ("Factual", "blue", ":material/fact_check:",
                 "Evidence can settle it. It gets a verdict from the sources, a confidence where "
                 "one is defined, and a label for whether experts agree."),
     "definitional": ("Definitional", "violet", ":material/menu_book:",
-                     "Depends on what a word means. Later: the meaning chosen and the alternatives."),
+                     "Depends on what a word means. The meanings in use are listed, and the one "
+                     "this answer uses is marked."),
     "value": ("Value", "orange", ":material/balance:",
-              "About what is good or ought to be done. Later: the strongest case for each side, "
-              "no verdict."),
+              "About what is good or ought to be done. No verdict: the strongest case for each "
+              "serious position instead."),
 }
 ASSUMPTIONS = {
     "assumed_true": ("Your question takes this for granted", ":material/priority_high:"),
@@ -49,14 +52,10 @@ CONTESTEDNESS = {
 }
 HIDDEN_REASONS = {
     "mixed": "No confidence is given because the sources disagree.",
-    "insufficient": "No usable evidence was found, so no claim is made either way.",
+    "insufficient": "The passages found don't settle the claim, so no claim is made either way.",
+    "nothing_found": "No usable evidence was found, so no claim is made either way.",
     "contested_experts": "Experts disagree, so there is no settled answer to be confident about.",
 }
-
-
-@st.cache_resource
-def get_settings():
-    return load_settings()
 
 
 def escape(text: str) -> str:
@@ -121,7 +120,11 @@ def show_verdict(result: dict) -> None:
                      icon=":material/speed:")
         st.badge(label, color=c_color, icon=c_icon)
     if result["confidence"] is None:
-        st.caption(HIDDEN_REASONS[result["confidence_hidden_reason"]])
+        reason = result["confidence_hidden_reason"]
+        signals = result["signals"]
+        if reason == "insufficient" and signals["n_support"] + signals["n_contradict"] == 0:
+            reason = "nothing_found"
+        st.caption(HIDDEN_REASONS[reason])
     contested = result["contestedness"]
     if contested["basis"] == "evidence":
         st.caption(f"Whether experts agree: {escape(contested['rationale'])} From the sources: "
@@ -148,12 +151,67 @@ def show_claim(claim: dict, evidence: dict | None = None, result: dict | None = 
             show_evidence(evidence)
 
 
-def show_result(trace: dict) -> None:
+def show_definition(claim: dict, definition: dict | None) -> None:
+    show_claim(claim)
+    if definition is None:
+        return
+    if "error" in definition:
+        st.warning("The meanings could not be worked out.", icon=":material/error:")
+        return
+    st.markdown(f"**{escape(definition['term'])}** can mean:")
+    for m in definition["meanings"]:
+        used = " :blue-badge[Used in this answer]" if m["meaning"] == definition["chosen"] else ""
+        st.markdown(f"- {escape(m['meaning'])}{used}  \n  :small[{escape(m['how_the_answer_changes'])}]")
+    st.caption(f"Why this meaning: {escape(definition['why_chosen'])}")
+
+
+def show_perspectives(claim: dict, perspectives: dict | None) -> None:
+    show_claim(claim)
+    if perspectives is None:
+        return
+    if "error" in perspectives:
+        st.warning("The positions could not be worked out.", icon=":material/error:")
+        return
+    label, color, icon = CONTESTEDNESS[perspectives["contestedness"]["label"]]
+    st.badge(label, color=color, icon=icon)
+    st.caption(f"Why these positions: {escape(perspectives['why_these'])} Each case below was "
+               "written separately, by a writer who saw only that one position.")
+    for position in perspectives["positions"]:
+        with st.container(border=True):
+            st.markdown(f"**{escape(position['name'])}**  \n:small[Held by: "
+                        f"{escape(position['who_holds_it'])}]")
+            st.markdown(escape(position["case"]))
+            if position["relies_on"]:
+                st.caption("Relies on these factual claims (not checked here): "
+                           + "; ".join(escape(r) for r in position["relies_on"]))
+
+
+def show_critic(answer: dict) -> None:
+    critic, draft = answer["critic"], answer["draft"]
+    n = len(critic["issues"])
+    with st.expander(f"What a critic found before you saw this ({n} issue{'s' if n != 1 else ''})",
+                     icon=":material/rate_review:"):
+        if not n:
+            st.markdown("The critic found no problems, so the draft was not changed.")
+            return
+        for issue in critic["issues"]:
+            st.markdown(f":orange-badge[{issue['type'].replace('_', ' ')}] {escape(issue['text'])}")
+        st.markdown("**The draft before revision:**")
+        st.markdown(f"> {escape(draft['direct_answer'])}")
+        st.caption(f"The revision changed {critic['edit_distance']:.0%} of the text. The critic can "
+                   "only change the wording: verdicts and positions come from the steps above.")
+
+
+def show_result(trace: dict, settings) -> None:
     """Render one finished run. `trace` is the trace as a plain dict."""
-    decomposition = trace["final_answer"]["decomposition"]
+    final = trace["final_answer"]
+    decomposition = final["decomposition"]
     claims = decomposition["claims"]
-    evidence = {e["claim_id"]: e for e in trace["final_answer"].get("evidence", [])}
-    results = {r["claim_id"]: r for r in trace["final_answer"].get("factual_results", [])}
+    evidence = {e["claim_id"]: e for e in final.get("evidence", [])}
+    results = {r["claim_id"]: r for r in final.get("factual_results", [])}
+    definitions = {d["claim_id"]: d for d in final.get("definitions", [])}
+    perspectives = {p["claim_id"]: p for p in final.get("perspectives", [])}
+    answer = final.get("answer")
 
     if not claims:
         st.info("This doesn't look like a question about the world, so there is nothing to check. "
@@ -161,15 +219,46 @@ def show_result(trace: dict) -> None:
                 title="No claims found", icon=":material/help:")
     else:
         neutral = decomposition["neutral_question"]
-        if neutral and neutral != trace["question"]:
+        reworded = neutral and neutral != trace["question"]
+        if answer:
+            st.subheader("Answer")
+            if reworded:
+                st.caption(f"Answered as: {escape(neutral)}")
+            st.markdown(escape(answer["direct_answer"]))
+        elif reworded:
             st.subheader("Your question without its slant")
-            st.markdown(neutral)
-            st.caption("The claims below are the ones this neutral version depends on, so the "
+            st.markdown(escape(neutral))
+        if reworded:
+            st.caption("The claims below are the ones the neutral version depends on, so the "
                        "wording of your question doesn't decide what gets checked.")
+        by_type = {kind: [c for c in claims if c["type"] == kind] for kind in CLAIM_TYPES}
+        st.caption(f"The answer depends on {len(claims)} claim{'s' if len(claims) != 1 else ''}: "
+                   + ", ".join(f"{len(v)} {k}" for k, v in by_type.items() if v) + ".")
 
-        st.subheader(f"The answer depends on {len(claims)} claim{'s' if len(claims) != 1 else ''}")
-        for claim in claims:
-            show_claim(claim, evidence.get(claim["id"]), results.get(claim["id"]))
+        if by_type["factual"]:
+            st.subheader("What the evidence shows")
+            for claim in by_type["factual"]:
+                show_claim(claim, evidence.get(claim["id"]), results.get(claim["id"]))
+        if by_type["definitional"]:
+            st.subheader("Definitions")
+            for claim in by_type["definitional"]:
+                show_definition(claim, definitions.get(claim["id"]))
+        if by_type["value"]:
+            st.subheader("Where it comes down to values")
+            st.caption("No verdict here: these are about what matters, which evidence alone can't "
+                       "settle. Instead, the strongest case for each serious position.")
+            for claim in by_type["value"]:
+                show_perspectives(claim, perspectives.get(claim["id"]))
+
+        if answer:
+            left, right = st.columns(2)
+            with left:
+                st.markdown("**What I assumed**")
+                st.markdown("\n".join(f"- {escape(x)}" for x in answer["what_i_assumed"]))
+            with right:
+                st.markdown("**What would change this answer**")
+                st.markdown("\n".join(f"- {escape(x)}" for x in answer["what_would_change"]))
+            show_critic(final)
 
         if decomposition["dropped"]:
             with st.expander(f"Claims considered but left out ({len(decomposition['dropped'])})",
@@ -187,6 +276,9 @@ def show_result(trace: dict) -> None:
                         "claims with known answers, so treat it as rough. It is only given when "
                         "the sources point one way and experts don't disagree.")
 
+    if settings.feedback_form_url:
+        st.link_button("Give feedback on this answer", icon=":material/feedback:", type="primary",
+                       url=settings.feedback_form_url.replace("{answer_id}", trace["answer_id"]))
     st.caption(f"Answer ID {trace['answer_id']} · ${trace['total_usd']:.4f} · "
                f"{trace['total_ms'] / 1000:.0f} s")
     with st.expander("Show full trace", icon=":material/data_object:"):
@@ -195,35 +287,58 @@ def show_result(trace: dict) -> None:
         st.json(trace, expanded=1)
 
 
+def password_ok(settings) -> bool:
+    """A shared password for testers (SPEC §6). No password set means none is asked for."""
+    if not settings.app_password or st.session_state.get("signed_in"):
+        return True
+    with st.form("sign_in", border=False):
+        typed = st.text_input("Password", type="password")
+        if st.form_submit_button("Continue"):
+            if hmac.compare_digest(typed.encode(), settings.app_password.encode()):
+                st.session_state["signed_in"] = True
+                st.rerun()
+            st.error("That password is not right.")
+    return False
+
+
 st.set_page_config(page_title="Transparent Answer Engine", page_icon=":material/fact_check:")
+settings = load_settings()      # cheap; read on every run so a changed .env takes effect
 
 st.title("Transparent Answer Engine")
-st.markdown("Ask a question. Instead of answering straight away, the engine first shows **what the "
-            "answer depends on**: the separate claims behind it, anything your question takes for "
-            "granted, and what Wikipedia and research papers say about each factual claim.")
-st.caption("Preview: the strongest case for each side of value claims, and a written answer, are "
-           "still being built.")
+st.markdown("Ask a question. You get a short answer, and below it everything the answer rests on: "
+            "the separate claims behind it, anything your question takes for granted, what "
+            "Wikipedia and research papers say about each factual claim, and the strongest case "
+            "for each side where the question is about values.")
 
+if not password_ok(settings):
+    st.stop()
+
+asked = st.session_state.get("asked", 0)
+left = settings.max_questions_per_session - asked
 with st.form("ask", border=False):
     question = st.text_area(
         "Your question", key="question", max_chars=pipeline.MAX_QUESTION_CHARS, height=100,
         placeholder="For example: Why are electric cars worse for the environment than petrol cars?")
-    submitted = st.form_submit_button("Check the claims", type="primary",
-                                      icon=":material/fact_check:")
+    submitted = st.form_submit_button("Answer", type="primary", icon=":material/fact_check:",
+                                      disabled=left <= 0)
 st.caption("Your question is sent to OpenAI and stored in a log so answers can be checked later. "
-           "Don't enter anything personal.")
+           "Don't enter anything personal. An answer takes about a minute and a half. "
+           f"Questions left in this session: {max(left, 0)}.")
 
 if submitted:
     if not question.strip():
         st.warning("Type a question first.")
+    elif left <= 0:
+        st.warning("You've reached the number of questions for this session.")
     else:
+        st.session_state["asked"] = asked + 1
         st.session_state.pop("result", None)
         status = st.status("Working on it", expanded=True)
-        if not get_settings().wikipedia_contact:
+        if not settings.wikipedia_contact:
             status.write("WIKIPEDIA_CONTACT is not set in .env, so Wikipedia allows only 10 "
                          "requests a minute. This will take several minutes.")
         try:
-            trace = pipeline.run_pipeline(question, get_settings(), on_step=status.write)
+            trace = pipeline.run_pipeline(question, settings, on_step=status.write)
             status.update(label="Done", state="complete", expanded=False)
             st.session_state["result"] = trace.model_dump(mode="json")
         except pipeline.PipelineError as error:
@@ -236,4 +351,4 @@ if submitted:
                          f"answer ID {error.answer_id}.  \n`{error}`", title="Could not finish")
 
 if "result" in st.session_state:
-    show_result(st.session_state["result"])
+    show_result(st.session_state["result"], settings)

@@ -1,8 +1,13 @@
 """The answer pipeline (SPEC §2). Built up one milestone at a time.
 
-Milestone 4: decomposition, then for every factual claim: evidence (search queries, retrieval,
-BM25, relevance, support check with verified quotes) and a verdict with confidence signals and a
-contestedness label. Perspectives, critic and revision are added in Milestone 5.
+Milestone 5, the whole pipeline:
+    decompose  -> the neutral question and up to 6 typed claims
+    in parallel:
+      factual claims       evidence (queries, retrieval, BM25, relevance, support check with
+                           verified quotes), then verdict, confidence signals, contestedness
+      definitional claims  the meanings in use and the one chosen
+      value claims         positions, and one isolated advocate per position
+    draft -> critic -> one revision     the written parts of the answer
 
     run_pipeline(question, ...)   a user's question, from decomposition onwards (the app)
     check_claim(claim_text, ...)  one factual claim, no decomposition (the calibration eval)
@@ -17,14 +22,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 from engine.config import Settings
 from engine.decompose import decompose
+from engine.answer import write_answer
 from engine.evidence import gather_evidence
 from engine.llm import LLM, BudgetExceeded
 from engine.retrieve import Fetcher
 from engine.schemas import Claim, ClaimEvidence, Trace
 from engine.trace import TraceRecorder
+from engine.perspectives import define, perspectives
 from engine.verdict import judge_claim
 
-STAGES = ("decompose", "evidence", "verdict")    # grows as milestones add steps
+STAGES = ("decompose", "evidence", "verdict", "answer")
 MAX_QUESTION_CHARS = 1000             # the app enforces the same limit in the text box
 
 
@@ -64,13 +71,39 @@ def run_pipeline(question: str, settings: Settings, service_tier: str = "default
         answer["decomposition"] = decomposition.model_dump()
 
         if until != "decompose":
-            factual = [c for c in decomposition.claims if c.type == "factual"]
+            claims = decomposition.claims
+            factual = [c for c in claims if c.type == "factual"]
+            definitional = [c for c in claims if c.type == "definitional"]
+            value = [c for c in claims if c.type == "value"]
+            neutral = decomposition.neutral_question or question
+            full = until == "answer"
             if factual:
-                notify(f"Checking {len(factual)} factual claim{'s' if len(factual) != 1 else ''}: "
-                       "searching Wikipedia and Semantic Scholar, checking each passage"
-                       + (", then weighing the evidence" if until == "verdict" else ""))
+                notify(f"Checking {plural(len(factual), 'factual claim')}: searching Wikipedia "
+                       "and Semantic Scholar, checking each passage"
+                       + (", then weighing the evidence" if until != "evidence" else ""))
+            if full and (definitional or value):
+                notify("Laying out " + " and ".join(
+                    [f"the meanings of {plural(len(definitional), 'key term')}"] * bool(definitional)
+                    + [f"the strongest case for each side of {plural(len(value), 'value claim')}"]
+                    * bool(value)))
             fetcher = fetcher or default_fetcher(settings)
-            answer.update(check_claims(factual, llm, fetcher, with_verdict=until == "verdict"))
+            # Factual, definitional and value claims don't depend on each other: run side by side.
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                facts = pool.submit(check_claims, factual, llm, fetcher,
+                                    with_verdict=until != "evidence")
+                if full:
+                    defs = pool.submit(each_or_error, define, neutral, definitional, llm)
+                    views = pool.submit(each_or_error, perspectives, neutral, value, llm)
+                answer.update(facts.result())
+                if full:
+                    answer["definitions"] = defs.result()
+                    answer["perspectives"] = views.result()
+
+            if full:
+                notify("Writing the answer, then letting a critic check it")
+                draft, final, report = write_answer(question, neutral, answer, llm)
+                answer.update(draft=draft.model_dump(), answer=final.model_dump(),
+                              critic=report.model_dump())
             answer["pipeline_stage"] = until
     except Exception as e:
         trace.finish({**answer, "error": f"{type(e).__name__}: {e}"})
@@ -120,6 +153,25 @@ def check_claims(claims: list[Claim], llm: LLM, fetcher: Fetcher, with_verdict: 
     if with_verdict:
         out["factual_results"] = [r for _, r in results if r is not None]
     return out
+
+
+def each_or_error(step, question: str, claims: list[Claim], llm: LLM) -> list[dict]:
+    """Run step(question, claim, llm) for every claim in parallel. A failure stays with its claim
+    (as {"claim_id", "error"}) so the others still get theirs; the spending limit stops the run."""
+    def one(claim: Claim) -> dict:
+        try:
+            return step(question, claim, llm).model_dump(mode="json")
+        except BudgetExceeded:
+            raise
+        except Exception as e:
+            return {"claim_id": claim.id, "error": f"{type(e).__name__}: {e}"}
+
+    with ThreadPoolExecutor(max_workers=len(claims) or 1) as pool:
+        return list(pool.map(one, claims))
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
 
 
 def evidence_or_error(claim: Claim, llm: LLM, fetcher: Fetcher) -> ClaimEvidence:

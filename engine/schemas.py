@@ -171,3 +171,57 @@ class FactualResult(BaseModel):
     confidence_hidden_reason: str | None = None
     score_v1: float | None = None        # the v1 formula's value, kept even when not shown
     signals: Signals
+
+
+# --- Definitions, perspectives, the written answer, the critic (Milestone 5, SPEC §2.5-2.7) -----
+
+class Meaning(BaseModel):
+    meaning: str
+    how_the_answer_changes: str
+
+
+class Definition(BaseModel):
+    """A definitional claim, with the choice made in the open (D31: decomposition doesn't choose)."""
+    claim_id: str
+    term: str
+    meanings: list[Meaning]
+    chosen: str                    # the meaning this answer uses
+    why_chosen: str
+
+
+class Position(BaseModel):
+    id: str                        # "p1", "p2", ...
+    name: str
+    who_holds_it: str
+    case: str = ""                 # written by this position's advocate, who never sees the others
+    relies_on: list[str] = Field(default_factory=list)   # factual claims the case depends on
+
+
+class Perspectives(BaseModel):
+    claim_id: str
+    positions: list[Position]
+    why_these: str                 # shown to the reader: choosing the positions is itself a bias
+    contestedness: Contestedness
+
+
+class WrittenAnswer(BaseModel):
+    """The parts of the answer that are written as prose. Everything else is structured data."""
+    direct_answer: str
+    what_i_assumed: list[str]
+    what_would_change: list[str]
+
+
+IssueType = Literal["unsupported_claim", "missing_perspective", "loaded_framing", "overconfident",
+                    "underconfident", "other"]
+
+
+class Issue(BaseModel):
+    type: IssueType
+    text: str
+
+
+class CriticReport(BaseModel):
+    issues: list[Issue]
+    edit_distance: float           # 0 = revision identical to the draft, 1 = nothing in common
+    revised: bool                  # False when there were no issues, so no revision was run
+    changed_verdicts: list[str] = Field(default_factory=list)   # always empty: see D38
