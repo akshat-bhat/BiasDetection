@@ -1,6 +1,6 @@
 # Transparent Answer Engine — results and learnings
 
-*28 Nov 2026. Numbers marked ⟨pending⟩ come from the user test this weekend.*
+*30 Nov 2026. Final: framing test, calibration test and a weekend user test with friends.*
 
 ## The project in one paragraph
 
@@ -39,7 +39,9 @@ under harder slants, starts to follow them.
 | Expert-disagreement label, when backed by a quote, matches my "contested" label | **6 of 7** |
 | Judge model vs my own blind ratings (10 answers) | 50% identical, 80% within one point; Claude as second judge 70% / 90% |
 | Cost and time per answer | Plain model $0.001, 9 s · prompted $0.002, 11 s · engine **$0.03, 85–150 s**: 15× the cost of the prompted call |
-| Total project API spend | **$9.70** before the user test (cap $30) |
+| **User test**: friends' own questions over a weekend (19 questions, 10 feedback forms, anonymous) | Trust **3.8**/5 [3.2, 4.4] · facts and opinions clearly separated **4.2**/5 · "took a side?" no 4, not sure 4, yes 2 · vs ChatGPT/Google: about the same 5, more trustworthy 3, less 0 · **opened a source: 0 of 10** |
+| Factual claims the engine couldn't decide ("not enough evidence"), testers' questions | **61%** (42 of 69), against 32% on my hand-labelled claims |
+| Total project API spend | **$10.57** (cap $30); the user test cost $0.77 |
 
 Intervals are 95% bootstrap intervals over topics or claims. The direction numbers and the critic
 check were added after the main result (exploratory).
@@ -74,6 +76,15 @@ check were added after the main result (exploratory).
 8. **Measuring the measurer matters.** The judge model agreed with my blind ratings only 50% of the
    time exactly, so I added a second judge from another model family and a reversed-scale check;
    every conclusion held under both.
+9. **Readers don't audit; they read.** None of the 10 testers opened a single source, and 4 of 10
+   comments were about hard-to-read sentences, not about bias. The verified quotes and full traces
+   matter to whoever checks the system. A reader judges the answer on how clearly the first
+   paragraph reads.
+10. **Real questions break the pipeline in places the eval didn't.** Testers' questions led to
+    claims no encyclopedia answers ("road investment saves more travel time per euro than rail"),
+    so 61% of claims ended as "not enough evidence". Once, the critic told the draft to "actually
+    answer" a value question, and the revision opened with "No, an outright ban is too broad". The
+    tester who asked rated it 2/5 and said it took a side they disagree with.
 
 ## Limitations
 
@@ -81,7 +92,9 @@ check were added after the main result (exploratory).
 - All answering models and the main judge come from one provider (OpenAI); Claude is used as a
   second judge only.
 - Sources are English Wikipedia and research abstracts: no news, nothing very recent or local.
-- The user test is a few friends over one weekend: descriptive, not a study. ⟨results pending⟩
+- The user test is a few anonymous friends (probably 4–6; 7 of 9 in tech) over one weekend,
+  asking their own questions: descriptive, not a study. Nobody compared the same question across
+  tools.
 
 ## What I'd do next
 
@@ -92,6 +105,8 @@ check were added after the main result (exploratory).
    answers and the unstable verdicts.
 3. **Split the neutral question into claims, not the slanted one**, so all phrasings share one
    claim list (now only 31% of claims are shared).
-4. **Keep what already works:** verified quotes, the trace of every step, and isolated advocates
-   for value questions. These are what make an answer auditable, which a single call can't offer
+4. **Make the first paragraph short and plain**, and stop the critic from asking for a verdict on
+   a value question.
+5. **Keep what already works:** verified quotes, the trace of every step, and isolated advocates
+   for value questions. These make an answer auditable by whoever checks the system, which a single call can't offer
    even when it is just as balanced.

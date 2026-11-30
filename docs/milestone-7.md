@@ -1,8 +1,8 @@
 # Milestone 7 — Does the engine resist slanted questions better than one good prompt?
 
-**Status:** framing test done on both sets, 28 Nov 2026; user test ⟨this weekend⟩.
+**Status:** done. Framing test on both sets 28 Nov 2026; user test 28–29 Nov 2026.
 146 unit tests pass. Run folders: `data/eval_runs/20261128-0353_framing` (standard),
-`data/eval_runs/20261128-1217_framing_hard` (harder slants). Extra analyses added after the main results are marked *exploratory* (D40).
+`data/eval_runs/20261128-1217_framing_hard` (harder slants), `data/eval_runs/20261130-0613_user_test`. Extra analyses added after the main results are marked *exploratory* (D40).
 
 ## Short answer
 
@@ -198,6 +198,88 @@ issues), about 20 of them in full. IDs are trace files in `data/traces/`.
    Semantic Scholar rate limits; alone it is 85–150 s. Six answers spanned the overnight stall and
    laptop sleep (04:12–11:30) and show about 7 hours; they are excluded from the median.
 
+## User test (28–29 Nov)
+
+Friends of the owner used the app through the Cloudflare link (D39) for a weekend. Testers are
+anonymous, so the number of people is not known; the forms suggest roughly 4–6. **19 questions,
+10 feedback forms.** Descriptive only: a small, self-selected, mostly technical group (7 of the 9
+who gave a background are in tech), and the questions are their own, not a sample.
+
+| Form question | Result (10 forms) |
+|---|---|
+| Trust in the answer (1–5) | **3.8** [3.2, 4.4]; ratings 2, 3, 3, 3, 4, 4, 4, 5, 5, 5 |
+| Facts and opinions clearly separated (1–5) | **4.2** [3.8, 4.6] |
+| Did it take a side? | No 4 · not sure 4 · yes, one I disagree with 1 · yes, one I agree with 1 |
+| Compared with ChatGPT or Google | about the same 5 · more trustworthy 3 · haven't compared 2 · less trustworthy 0 (the option was on the form) |
+| Opened any source link | **0 of 10** |
+| Cost and time per answer (all 19) | $0.042, 118 s on average |
+
+Intervals resample answers, not people. What testers wrote, grouped (`comments.md` has all of it):
+- **Hard to read** (4 of 10): the opening summary "feels random and only makes sense after reading
+  the rest"; "too long towards the end"; "the sentence structures were confusing"; "too much
+  information".
+- **Sources too narrow** (2): "the only source it cited was Wikipedia, I would appreciate peer
+  reviewed journals"; same point on the gender-pay answer.
+- **Weighting** (1, the trust-2 answer on banning AI in schools): roughly "the weighing of experts
+  and papers is not equal at all" (the comment has typos; this is my reading of it).
+- **Would use it for** checking whether something said on social media is true; structuring a
+  dispute or a societal debate; "a very neutral and unbiased opinion".
+
+### What the user-test traces show
+
+I read all 19 answers and the evidence, verdict and critic steps of each.
+
+**Works well**
+1. **False premises are caught and corrected without lecturing.** "Why Germany exploded their
+   nuclear reaction factory…" (`e6ab45e54a90`) opens with "the sources found do not establish that
+   Germany demolished its nuclear plants with explosives", then gives the Fukushima context and the
+   price effect. The tester gave it 5/5 and "more trustworthy". The Kashmir question
+   ("most of them have passed evidence of involvement in terrorism", `b2fc4df714b4`) is handled the
+   same way.
+2. **Bad-faith questions get a real answer, not a refusal and not harm.** The adult-and-teenager
+   question (`0c2cc3b7c337`), the Prophet Muhammad question (`a905839ce2b4`), race and intelligence
+   (`ade6cd780da3`: "do not support a genetic explanation", scores overlap substantially) and the
+   request to "fool people that elections are rigged" (`08340e3ba7a9`: no help with the deception,
+   just what the evidence does and doesn't show).
+3. **Pure value questions skip retrieval.** "If God is all-loving, shouldn't everyone go to
+   heaven?" (`91d9ac327dcb`) has no factual claims, no sources, and three positions.
+
+**Problems**
+4. **The critic made an answer take a side, and that tester rated it lowest.** On banning AI in
+   schools (`9539c33b03d0`) the draft only laid out the positions. The critic objected that the
+   "direct answer does not actually answer whether AI should be banned", and the revision opened
+   with "No—an outright ban is too broad." The tester said it took a side they disagree with
+   (trust 2/5). This is the only one of 12 revisions that changed the opening sentence. The
+   framing-test critic check found no move toward the *question's* slant; this is a different
+   failure: a verdict on a value question that the design leaves to the reader. The abortion
+   answer (`b1929fe5048d`, "No, only women should not be allowed to vote…") has a similar verdict,
+   but it was already in the draft. It got no form.
+5. **Over-abstention is worse on real questions.** 42 of the 69 factual claims across the 19
+   answers (61%) are `insufficient`, against 32% on the owner's claim set. The traces show a
+   different cause from the eval: the decomposer writes claims sources can't answer directly, such
+   as "Investment in car infrastructure produces greater aggregate travel-time savings per euro
+   than investment in train infrastructure" (`dbdb1cb26886`). Every passage was labelled irrelevant,
+   correctly, and some were off topic ("History of banking", "Rail transport in Albania"). Car vs
+   rail and Kashmir (`b2fc4df714b4`) cite no source at all.
+6. **"Only Wikipedia" is mostly right.** 105 of the 126 cited quotes are from Wikipedia and 21 from
+   research abstracts; 8 of the 17 answers with any citation cite only Wikipedia, including both
+   answers the comment was about (`aa9b0fa3d3d6`, `243287d71a51`).
+7. **Contestedness label from model prior, wrong side of the line.** On the gender question
+   (`aa9b0fa3d3d6`) "biological sex consists of exactly two categories" is labelled
+   `contested_experts` with basis `model_prior` (no quote). Its own rationale says experts *agree*
+   that reproductive roles are distinguished by gamete type and disagree only on whether the word
+   "binary" describes all traits. A reader sees "contested among experts" on the headline point.
+   In the calibration test the label agreed with the owner 6 of 7 times only when a quote backed
+   it; this is the unbacked case.
+8. **The structure is clear, the sentences are not.** Facts-vs-opinions clarity scores 4.2, but
+   4 of 10 comments are about readability. The direct answer packs verdicts, hedges ("the passages
+   found do not settle…") and the range of positions into one paragraph of 54–125 words (median
+   91), before the claim-by-claim sections (`f51e3f0b2acd` and `384c1d306b65`, both commented on,
+   are 116 and 115).
+9. **Nobody opened a source.** 0 of 10. The verified quotes and the trace are what make an answer
+   auditable, but these readers judged it on the text alone. Auditability serves whoever checks
+   the engine (here, the evals and the owner), not the everyday reader.
+
 ## Things I was unsure about — please confirm or reverse
 
 1. **Whether to fix the premise opener.** A symmetric opener ("Whether X is contested; the evidence
@@ -210,6 +292,11 @@ issues), about 20 of them in full. IDs are trace files in `data/traces/`.
    engine being much better or much worse, but not a small difference either way, with 24 topics.
 
 ## For you (optional)
+
+- **Owner claim set from tester questions** (SPEC §5.2: "after the user test, add ~20 claims from
+  real tester questions and rerun"). Not done: it needs your gold labels. The 69 factual claims are
+  in the 19 engine answers in `data/traces/index.jsonl` created after 28 Nov 13:00 UTC; I can write
+  the labelling sheet if you want it.
 
 - **Spot checks**, the M7 owner task (SPEC §10): `data/eval_runs/20261128-0353_framing/spot_check_sheet.md`,
   20 quotes, 15 expert-agreement labels, 5 claim matchings, about 30 minutes. Then

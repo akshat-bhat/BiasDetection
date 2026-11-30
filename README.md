@@ -14,10 +14,10 @@ biases, it makes them visible:
 **The question this project must answer:** does this pipeline reduce framing bias more than a
 single, well-prompted model call? If it doesn't, that is a valid result and gets reported.
 
-> Status: **Milestones 0–6 of 7 done**: the full pipeline (decomposition, sources with verified
-> quotes, verdicts and calibrated confidence, definitions, isolated advocates, critic) and the app
-> with tester features. Milestone 7 (the engine in the framing test, stability, user test) is
-> running. Results and learnings so far: [docs/results-summary.md](docs/results-summary.md).
+> Status: **all 7 milestones done** (30 Nov 2026): the full pipeline (decomposition, sources with
+> verified quotes, verdicts and calibrated confidence, definitions, isolated advocates, critic), the
+> app, the framing test against one well-prompted call (a tie), and a weekend user test.
+> Results and learnings: [docs/results-summary.md](docs/results-summary.md).
 
 ---
 
@@ -263,7 +263,7 @@ Deadline: 30 November 2026. Each milestone ends with a report in `docs/milestone
 | 4 | Verdict, contestedness, confidence, calibration eval | 19 Nov | **done** ([report](docs/milestone-4.md)) |
 | 5 | Definitions, perspectives, critic, revision, final answer | 21 Nov | **done** ([report](docs/milestone-5.md)) |
 | 6 | App polish, password, feedback link, deploy | 22 Nov | **done** with M5: password, question limit, in-app feedback, Cloudflare tunnel instead of a host (D39, [guide](docs/user-test.md)) |
-| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | framing test **done** ([report](docs/milestone-7.md)); user test running (weekend of 28 Nov) |
+| 7 | Engine framing eval, stability metrics, user test, analysis | 26 Nov | **done** ([report](docs/milestone-7.md)): framing test on both sets; user test, 19 questions and 10 forms |
 
 ## Budget
 
